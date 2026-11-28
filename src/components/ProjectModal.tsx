@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ExternalLink, CheckCircle2, Layers } from 'lucide-react';
+import { X, ExternalLink, CheckCircle2, Layers, AlertTriangle, ArrowRight } from 'lucide-react';
 import { ProjectItem } from '../data/projects';
 
 interface ProjectModalProps {
@@ -51,6 +51,11 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
                       {cat}
                     </span>
                   ))}
+                  {project.badge && (
+                    <span className="px-2.5 py-0.5 text-[10px] font-mono-code font-bold uppercase rounded-md border-2 border-emerald-700 dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300">
+                      {project.badge}
+                    </span>
+                  )}
                 </div>
                 <h3
                   id="project-modal-title"
@@ -71,7 +76,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
               </button>
             </div>
 
-            <div className="h-48 w-full rounded-xl overflow-hidden border-2 border-slate-900 dark:border-neutral-500 mb-5">
+            <div className="h-44 sm:h-48 w-full rounded-xl overflow-hidden border-2 border-slate-900 dark:border-neutral-500 mb-5">
               <img
                 src={project.image}
                 alt={project.title}
@@ -80,6 +85,25 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
             </div>
 
             <div className="space-y-5 text-sm text-slate-700 dark:text-neutral-300 leading-relaxed" style={{ textWrap: 'pretty' }}>
+              {/* System Pipeline Dataflow Strip */}
+              <div>
+                <h4 className="text-xs font-mono-code font-bold uppercase tracking-wider text-slate-500 dark:text-neutral-400 mb-2">
+                  System Pipeline
+                </h4>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {project.pipeline.map((node, idx) => (
+                    <React.Fragment key={node}>
+                      <span className="px-2.5 py-1 rounded-md border-2 border-slate-900 dark:border-neutral-500 bg-slate-50 dark:bg-[#272727] text-[11px] font-mono-code font-bold text-slate-900 dark:text-white">
+                        {node}
+                      </span>
+                      {idx < project.pipeline.length - 1 && (
+                        <ArrowRight className="w-3.5 h-3.5 text-slate-500 dark:text-neutral-400 shrink-0" />
+                      )}
+                    </React.Fragment>
+                  ))}
+                </div>
+              </div>
+
               <div>
                 <h4 className="text-xs font-mono-code font-bold uppercase tracking-wider text-slate-500 dark:text-neutral-400 mb-1.5">
                   Clinical &amp; Engineering Context
@@ -92,7 +116,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
               <div>
                 <h4 className="flex items-center gap-1.5 text-xs font-mono-code font-bold uppercase tracking-wider text-slate-500 dark:text-neutral-400 mb-2">
                   <Layers className="w-3.5 h-3.5" />
-                  Pipeline Architecture
+                  Pipeline Implementation
                 </h4>
                 <ul className="space-y-2">
                   {project.architecture.map((step, i) => (
@@ -104,6 +128,16 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
                     </li>
                   ))}
                 </ul>
+              </div>
+
+              <div className="p-3.5 rounded-xl border-2 border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-[#181818]">
+                <h4 className="flex items-center gap-1.5 text-xs font-mono-code font-bold uppercase tracking-wider text-slate-600 dark:text-neutral-400 mb-1">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  Engineering Constraint
+                </h4>
+                <p className="text-xs sm:text-sm font-medium text-slate-700 dark:text-neutral-300">
+                  {project.constraints}
+                </p>
               </div>
 
               <div>
@@ -120,7 +154,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
                 </ul>
               </div>
 
-              <div className="flex flex-wrap gap-2 pt-2">
+              <div className="flex flex-wrap gap-2 pt-1">
                 {project.tags.map((tag) => (
                   <span
                     key={tag}
@@ -148,7 +182,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono-code font-bold uppercase rounded-lg border-2 border-slate-900 dark:border-white bg-amber-200 dark:bg-amber-400 text-slate-900 shadow-[2px_2px_0px_0px_#0f172a] hover:bg-amber-300 transition-transform active:scale-95"
                 >
-                  View Repository
+                  {project.linkLabel || 'View Repository'}
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               )}

@@ -22,7 +22,7 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenCommandPalette }) => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [handleScroll]);
 
-  const navItems = ['About', 'Education', 'Experience', 'Projects', 'Contact'];
+  const navItems = ['About', 'Research', 'Education', 'Experience', 'Projects', 'Contact'];
 
   const scrollToSection = useCallback((sectionId: string) => {
     const element = document.getElementById(sectionId.toLowerCase());
@@ -62,13 +62,13 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenCommandPalette }) => {
           </button>
 
           {/* Desktop Links & Utilities */}
-          <div className="hidden md:flex items-center gap-1.5">
+          <div className="hidden md:flex items-center gap-1">
             {navItems.map((item) => (
               <button
                 key={item}
                 type="button"
                 onClick={() => scrollToSection(item)}
-                className="text-slate-900 dark:text-neutral-100 hover:bg-amber-200 hover:text-slate-900 dark:hover:bg-amber-400 dark:hover:text-slate-950 px-3 py-2 text-xs font-mono-code font-bold uppercase tracking-wider transition-colors duration-200 border-2 border-transparent hover:border-slate-900 rounded-lg"
+                className="text-slate-900 dark:text-neutral-100 hover:bg-amber-200 hover:text-slate-900 dark:hover:bg-amber-400 dark:hover:text-slate-950 px-2.5 py-1.5 text-[11px] font-mono-code font-bold uppercase tracking-wider transition-colors duration-200 border-2 border-transparent hover:border-slate-900 rounded-lg"
               >
                 {item}
               </button>

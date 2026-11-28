@@ -24,7 +24,7 @@ const Education = () => {
       institution: 'Manipal Institute of Technology, Manipal, Karnataka, India',
       year: '2022–2025',
       description:
-        'Undergraduate engineering curriculum emphasizing medical instrumentation, biosignal acquisition, biomechanics, and clinical engineering systems.',
+        'Undergraduate engineering curriculum emphasizing medical instrumentation, biosignal acquisition, biomechanics, and clinical systems. Committee contributor with IEEE EMBS Manipal and co-author of peer-reviewed EHG machine learning research.',
       image:
         'https://media.getmyuni.com/azure/college-image/big/manipal-institute-of-technology-mit-manipal.jpg',
       link: 'https://www.manipal.edu/mit.html',

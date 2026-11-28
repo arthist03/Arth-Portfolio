@@ -83,24 +83,24 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
         },
       },
       {
-        id: 'nav-projects',
-        label: 'Jump to Featured Projects',
+        id: 'nav-research',
+        label: 'Jump to Research & Publications',
         group: 'Navigation',
-        keywords: 'projects portfolio ml ai vision',
+        keywords: 'research publication discover applied sciences paper robotics',
         icon: 'nav',
         action: () => {
-          onNavigate('projects');
+          onNavigate('research');
           onClose();
         },
       },
       {
-        id: 'nav-faq',
-        label: 'Jump to Common Questions (FAQ)',
+        id: 'nav-projects',
+        label: 'Jump to Featured Projects',
         group: 'Navigation',
-        keywords: 'faq questions answers bio stack',
+        keywords: 'projects portfolio ml ai vision robotics',
         icon: 'nav',
         action: () => {
-          onNavigate('faq');
+          onNavigate('projects');
           onClose();
         },
       },

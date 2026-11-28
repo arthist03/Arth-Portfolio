@@ -5,12 +5,11 @@ import Experience from './components/Experience';
 import ProjectCard from './components/ProjectCard';
 import ProjectModal from './components/ProjectModal';
 import Contact from './components/Contact';
-import FaqSection from './components/FaqSection';
 import Navbar from './components/Navbar';
 import CursorEffect from './components/CursorEffect';
 import BiosignalLab from './components/BiosignalLab';
 import CommandPalette from './components/CommandPalette';
-import ScrollRevealStatement from './components/ScrollRevealStatement';
+import ResearchSpotlight from './components/ResearchSpotlight';
 import Footer from './components/Footer';
 import { ThemeProvider } from './components/ThemeContext';
 import {
@@ -108,10 +107,10 @@ function App() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-            className="mb-8 sm:mb-12 max-w-[680px]"
+            className="mb-8 sm:mb-10 max-w-[680px]"
           >
             <h1
-              className="text-4xl sm:text-5xl md:text-6xl font-semibold tracking-tight leading-[1.08] sm:leading-[1.06] bg-gradient-to-r from-[#000000] to-[#666666] dark:from-[#FFFFFF] dark:to-[#9B9B9B] bg-clip-text text-transparent"
+              className="text-4xl sm:text-5xl md:text-6xl font-semibold tracking-tight leading-[1.16] sm:leading-[1.14] pb-1.5 bg-gradient-to-r from-[#000000] to-[#666666] dark:from-[#FFFFFF] dark:to-[#9B9B9B] bg-clip-text text-transparent"
               style={{ textWrap: 'balance' }}
             >
               Machine Learning &amp; Biomedical Engineering
@@ -121,7 +120,7 @@ function App() {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.9, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-              className="text-base sm:text-lg text-slate-600 dark:text-[#9B9B9B] font-normal leading-relaxed mt-3 sm:mt-4 max-w-[620px]"
+              className="text-base sm:text-lg text-slate-600 dark:text-[#9B9B9B] font-normal leading-relaxed mt-2 sm:mt-3 max-w-[620px]"
               style={{ textWrap: 'pretty' }}
             >
               Building intelligent diagnostic algorithms, computer vision pipelines, and surgical robotics hardware for clinical healthcare.
@@ -283,12 +282,12 @@ function App() {
             <div className="neobrutal-card p-5 sm:p-6 flex flex-col justify-between col-span-1 md:col-span-2 row-span-1 bg-purple-50 dark:bg-[#1f1f1f]">
               <div className="flex items-center justify-between">
                 <h3 className="font-display font-bold text-base text-slate-900 dark:text-white uppercase">
-                  Biosignal DSP Lab
+                  Clinical Biosignal DSP
                 </h3>
                 <Cpu className="w-5 h-5 text-purple-700 dark:text-purple-400 shrink-0" />
               </div>
-              <p className="text-xs font-medium text-slate-700 dark:text-neutral-300 mt-1">
-                Real-time O(1) ring-buffer ECG monitor with live bandpass smoothing:
+              <p className="text-xs font-medium text-slate-700 dark:text-neutral-300 leading-snug mt-0.5">
+                Interactive ECG filtering &amp; EHG contraction residual demo:
               </p>
               <BiosignalLab />
             </div>
@@ -297,28 +296,28 @@ function App() {
             <div className="neobrutal-card p-5 sm:p-6 flex flex-col justify-between col-span-1 md:col-span-2 row-span-1 bg-sky-50 dark:bg-[#1f1f1f]">
               <div className="flex items-center justify-between">
                 <h3 className="font-display font-bold text-base text-slate-900 dark:text-white uppercase">
-                  Quick Stats &amp; Connects
+                  Engineering Snapshot
                 </h3>
                 <BarChart3 className="w-5 h-5 text-sky-700 dark:text-sky-400 shrink-0" />
               </div>
 
               <div className="grid grid-cols-3 gap-2 text-center my-2">
                 <div className="p-2 border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] rounded-lg shadow-[1.5px_1.5px_0px_0px_#0f172a]">
-                  <p className="text-sm font-bold text-indigo-600 dark:text-indigo-400">4</p>
+                  <p className="text-sm font-bold text-indigo-600 dark:text-indigo-400">1</p>
                   <p className="text-[9px] font-mono-code font-bold uppercase text-slate-500 dark:text-neutral-400">
-                    Roles
+                    Journal Paper
                   </p>
                 </div>
                 <div className="p-2 border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] rounded-lg shadow-[1.5px_1.5px_0px_0px_#0f172a]">
-                  <p className="text-sm font-bold text-purple-700 dark:text-purple-400">30+</p>
+                  <p className="text-sm font-bold text-purple-700 dark:text-purple-400">4</p>
                   <p className="text-[9px] font-mono-code font-bold uppercase text-slate-500 dark:text-neutral-400">
-                    Projects
+                    Clinical Roles
                   </p>
                 </div>
                 <div className="p-2 border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] rounded-lg shadow-[1.5px_1.5px_0px_0px_#0f172a]">
-                  <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400">Active</p>
+                  <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400">24+</p>
                   <p className="text-[9px] font-mono-code font-bold uppercase text-slate-500 dark:text-neutral-400">
-                    GitHub
+                    GitHub Repos
                   </p>
                 </div>
               </div>
@@ -357,8 +356,8 @@ function App() {
           </div>
         </main>
 
-        {/* Scroll-Reveal Engineering Statement */}
-        <ScrollRevealStatement />
+        {/* Research Publication & 2027-2028 Domain Readiness */}
+        <ResearchSpotlight />
 
         {/* Education Timeline */}
         <Education />
@@ -446,9 +445,6 @@ function App() {
             )}
           </div>
         </section>
-
-        {/* FAQ Section (SEO + AEO) */}
-        <FaqSection />
 
         {/* Contact Form */}
         <Contact />

@@ -24,10 +24,10 @@ const Footer: React.FC = () => {
 
         <nav aria-label="Footer navigation" className="flex flex-wrap items-center justify-center gap-4 text-xs font-mono-code font-bold uppercase text-slate-700 dark:text-neutral-300">
           <a href="#about" className="hover:underline">Overview</a>
+          <a href="#research" className="hover:underline">Research</a>
           <a href="#education" className="hover:underline">Education</a>
           <a href="#experience" className="hover:underline">Experience</a>
           <a href="#projects" className="hover:underline">Projects</a>
-          <a href="#faq" className="hover:underline">FAQ</a>
           <a href="#contact" className="hover:underline">Contact</a>
         </nav>
 

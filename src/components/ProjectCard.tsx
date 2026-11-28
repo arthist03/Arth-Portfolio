@@ -17,7 +17,7 @@ const getAIIcon = (tag: string) => {
 };
 
 const ProjectCard: React.FC<ProjectCardProps> = ({ project, onSelect }) => {
-  const { title, description, image, tags, link } = project;
+  const { title, badge, description, image, tags, link } = project;
   const IconComponent = getAIIcon(tags[0] || '');
 
   return (
@@ -39,6 +39,14 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ project, onSelect }) => {
           loading="lazy"
           decoding="async"
         />
+
+        {badge && (
+          <div className="absolute top-3.5 left-3.5 max-w-[75%]">
+            <span className="inline-block px-2.5 py-1 rounded-md bg-white/95 dark:bg-[#181818]/95 border-2 border-slate-900 dark:border-neutral-300 text-[10px] font-mono-code font-bold uppercase text-slate-900 dark:text-white truncate max-w-full">
+              {badge}
+            </span>
+          </div>
+        )}
 
         {/* Floating icon badge */}
         <div className="absolute top-3.5 right-3.5">
@@ -65,7 +73,7 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ project, onSelect }) => {
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
                 className="p-2 rounded-lg bg-white dark:bg-[#272727] text-slate-900 dark:text-white border-2 border-slate-900 dark:border-neutral-400 shadow-[2px_2px_0px_0px_#0f172a] dark:shadow-[2px_2px_0px_0px_#000000] hover:bg-slate-100 dark:hover:bg-[#313131] transition-transform active:scale-95 shrink-0"
-                aria-label={`View GitHub repository for ${title}`}
+                aria-label={`${project.linkLabel || 'View link'} for ${title}`}
               >
                 <ExternalLink className="w-4 h-4 shrink-0" />
               </a>

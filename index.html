@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Arth Kadiya — Machine Learning &amp; Biomedical Engineering Portfolio</title>
+    <title>Arth Kadiya — Physical AI, Surgical Robotics &amp; Biomedical ML</title>
     <meta
       name="description"
-      content="Arth Kadiya is an AI/ML and Biomedical Engineer at IIT Jodhpur & AIIMS Jodhpur building diagnostic machine learning systems, computer vision pipelines, and surgical robotics hardware."
+      content="Arth Kadiya (IIT Jodhpur & AIIMS Jodhpur) — AI/ML & Biomedical Engineer building surgical robotics vision, published EHG clinical ML (Discover Applied Sciences 2026), and on-device diagnostic hardware."
     />
     <meta
       name="keywords"
-      content="Arth Kadiya, Biomedical Engineer, Machine Learning Engineer, Medical AI, Surgical Robotics, IIT Jodhpur, AIIMS Jodhpur, Computer Vision, PyTorch, TensorFlow"
+      content="Arth Kadiya, Physical AI, Surgical Robotics, Biomedical Engineer, Machine Learning Engineer, Medical AI, IIT Jodhpur, AIIMS Jodhpur, Discover Applied Sciences, PyTorch, TensorFlow Lite, C++"
     />
     <meta name="author" content="Arth Kadiya" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
@@ -23,10 +23,10 @@
     <meta property="og:type" content="profile" />
     <meta property="og:site_name" content="Arth Kadiya" />
     <meta property="og:url" content="https://arthkadiya.me/" />
-    <meta property="og:title" content="Arth Kadiya — Machine Learning & Biomedical Engineering" />
+    <meta property="og:title" content="Arth Kadiya — Machine Learning, Surgical Robotics & Biomedical Engineering" />
     <meta
       property="og:description"
-      content="Diagnostic machine learning models, computer vision pipelines, biosignal processing, and surgical robotics hardware by Arth Kadiya (IIT Jodhpur & AIIMS Jodhpur)."
+      content="Discover Applied Sciences (2026) co-author, SS Innovations AI/ML Intern, and Medical Technologies graduate researcher at IIT Jodhpur & AIIMS Jodhpur."
     />
     <meta property="og:image" content="https://arthkadiya.me/Icon/pp.jpg" />
     <meta property="og:image:alt" content="Portrait of Arth Kadiya, AI/ML and Biomedical Engineer" />
@@ -36,7 +36,7 @@
     <meta name="twitter:title" content="Arth Kadiya — Machine Learning & Biomedical Engineering" />
     <meta
       name="twitter:description"
-      content="Diagnostic machine learning models, medical computer vision pipelines, and surgical robotics engineering."
+      content="Surgical robotics vision, clinical biosignal ML (95.85% AUC-ROC), and Edge-AI medical devices."
     />
     <meta name="twitter:image" content="https://arthkadiya.me/Icon/pp.jpg" />
 
@@ -54,7 +54,7 @@
             "@id": "https://arthkadiya.me/#website",
             "url": "https://arthkadiya.me/",
             "name": "Arth Kadiya — Portfolio",
-            "description": "Portfolio of Arth Kadiya, Machine Learning and Biomedical Engineer.",
+            "description": "Portfolio of Arth Kadiya, Machine Learning, Physical AI & Biomedical Engineer.",
             "publisher": { "@id": "https://arthkadiya.me/#person" }
           },
           {
@@ -74,7 +74,7 @@
             "image": "https://arthkadiya.me/Icon/pp.jpg",
             "email": "mailto:arthpk09@gmail.com",
             "jobTitle": "Machine Learning & Biomedical Engineer",
-            "description": "Graduate researcher in Medical Technologies at IIT Jodhpur and AIIMS Jodhpur developing diagnostic machine learning software, computer vision systems, and surgical robotics.",
+            "description": "Graduate researcher in Medical Technologies at IIT Jodhpur and AIIMS Jodhpur developing surgical robotics perception, peer-reviewed clinical biosignal ML, and edge diagnostic devices.",
             "sameAs": [
               "https://github.com/arthist03",
               "https://linkedin.com/in/arthkadiya"
@@ -103,18 +103,42 @@
               }
             ],
             "knowsAbout": [
+              "Physical AI",
+              "Surgical Robotics",
               "Machine Learning",
               "Biomedical Engineering",
               "Computer Vision",
-              "Surgical Robotics",
               "Medical AI",
+              "Edge AI",
               "Biosignal Processing",
               "PyTorch",
-              "TensorFlow",
+              "TensorFlow Lite",
+              "C++",
               "OpenCV",
               "MediaPipe",
+              "MATLAB",
               "Kotlin"
             ]
+          },
+          {
+            "@type": "ScholarlyArticle",
+            "@id": "https://arthkadiya.me/#publication-ehg",
+            "headline": "Improved classification of term and preterm births from electrohysterogram signals using machine learning with model error features",
+            "url": "https://link.springer.com/article/10.1007/s42452-026-08571-8",
+            "sameAs": "https://doi.org/10.1007/s42452-026-08571-8",
+            "license": "https://creativecommons.org/licenses/by/4.0",
+            "author": [
+              { "@type": "Person", "name": "Omkar S. Powar" },
+              { "@id": "https://arthkadiya.me/#person" },
+              { "@type": "Person", "name": "Prakash Pawar" },
+              { "@type": "Person", "name": "Mithun Kanchan" }
+            ],
+            "isPartOf": {
+              "@type": "Periodical",
+              "name": "Discover Applied Sciences"
+            },
+            "datePublished": "2026-03-18",
+            "description": "Machine learning study over 300 3-channel EHG pregnancy recordings introducing autoregressive model-error features, reaching 92.50% accuracy (Gradient Boosting) and 95.85% AUC-ROC (SVM)."
           },
           {
             "@type": "ItemList",
@@ -127,6 +151,7 @@
                 "item": {
                   "@type": "SoftwareSourceCode",
                   "name": "Preterm Pregnancy Risk Prediction",
+                  "url": "https://link.springer.com/article/10.1007/s42452-026-08571-8",
                   "description": "Clinical risk assessment model evaluating maternal physiological parameters with Random Forest and SVM classifiers.",
                   "programmingLanguage": "Python"
                 }
@@ -146,10 +171,10 @@
                 "position": 3,
                 "item": {
                   "@type": "SoftwareSourceCode",
-                  "name": "AI-Assisted Ophthalmic Care App",
-                  "description": "Android application built with Kotlin, Firebase, and TensorFlow Lite for on-device retinal image screening.",
-                  "codeRepository": "https://github.com/arthist03/Eye-Care-For-You",
-                  "programmingLanguage": "Kotlin"
+                  "name": "Customer Churn Prediction Network",
+                  "description": "Deep neural network implemented in TensorFlow for customer retention modeling.",
+                  "codeRepository": "https://github.com/arthist03/Predict-Customer-Churn",
+                  "programmingLanguage": "Python"
                 }
               },
               {
@@ -157,10 +182,10 @@
                 "position": 4,
                 "item": {
                   "@type": "SoftwareSourceCode",
-                  "name": "Customer Churn Prediction Network",
-                  "description": "Deep neural network implemented in TensorFlow for retention modeling.",
-                  "codeRepository": "https://github.com/arthist03/Predict-Customer-Churn",
-                  "programmingLanguage": "Python"
+                  "name": "AI-Assisted Ophthalmic Care App",
+                  "description": "Android application built with Kotlin, Firebase, and TensorFlow Lite for on-device retinal image screening.",
+                  "codeRepository": "https://github.com/arthist03/Eye-Care-For-You",
+                  "programmingLanguage": "Kotlin"
                 }
               },
               {
@@ -175,60 +200,6 @@
                 }
               }
             ]
-          },
-          {
-            "@type": "FAQPage",
-            "@id": "https://arthkadiya.me/#faq-schema",
-            "mainEntity": [
-              {
-                "@type": "Question",
-                "name": "Who is Arth Kadiya and what does he specialize in?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Arth Kadiya is an AI/ML and Biomedical Engineer pursuing a joint Masters in Medical Technologies at IIT Jodhpur and AIIMS Jodhpur (2025–2027), specializing in diagnostic machine learning, computer vision, biosignal processing, and medical robotics hardware."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "What is Arth Kadiya's academic background?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "He holds a Diploma in Biomedical Engineering from Ganpat University (2019–2022), a B.Tech in Biomedical Engineering from Manipal Institute of Technology (2022–2025), and is currently pursuing a joint Masters in Medical Technologies at IIT Jodhpur and AIIMS Jodhpur (2025–2027)."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "What industry and clinical experience does Arth Kadiya have?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "He worked as an AI/ML Engineering Intern at Sudhir Srivastava Innovations Pvt. Ltd. on medical robotics computer vision and simulation (2025), Full Stack Web Developer at IEEE Bombay (2023), and Biomedical Engineering Intern at Wockhardt Hospitals (2023) and Zydus Hospitals (2022)."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "What tools and frameworks does Arth Kadiya use?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "His primary stack includes Python, PyTorch, TensorFlow, TensorFlow Lite, OpenCV, MediaPipe, Unity and Vuforia, Kotlin, Firebase, React, Vite, and Tailwind CSS."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Which notable healthcare AI projects has Arth Kadiya built?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Notable projects include an AI-Assisted Ophthalmic Care Android app using on-device TensorFlow Lite retinal screening, a Preterm Pregnancy Risk Prediction classifier using Random Forest and SVM, and a real-time touchless hand gesture system with MediaPipe and OpenCV."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "How can I contact Arth Kadiya for engineering or research roles?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "You can reach Arth Kadiya directly via email at arthpk09@gmail.com, connect on LinkedIn (linkedin.com/in/arthkadiya), inspect code on GitHub (github.com/arthist03), or use the contact form at https://arthkadiya.me/#contact."
-                }
-              }
-            ]
           }
         ]
       }
@@ -240,7 +211,11 @@
       <main>
         <h1>Arth Kadiya — Machine Learning &amp; Biomedical Engineering</h1>
         <p>
-          AI/ML and Biomedical Engineer at IIT Jodhpur &amp; AIIMS Jodhpur developing clinical diagnostic algorithms, computer vision pipelines, biosignal systems, and medical robotics hardware.
+          AI/ML and Biomedical Engineer at IIT Jodhpur &amp; AIIMS Jodhpur developing surgical robotics vision, peer-reviewed clinical biosignal machine learning, and edge diagnostic hardware.
+        </p>
+        <h2>Publication (2026)</h2>
+        <p>
+          Co-author, "Improved classification of term and preterm births from electrohysterogram signals using machine learning with model error features", Discover Applied Sciences (92.50% accuracy Gradient Boosting, 95.85% AUC-ROC SVM across 300 recordings).
         </p>
         <h2>Education</h2>
         <ul>

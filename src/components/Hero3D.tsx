@@ -130,7 +130,7 @@ const Hero3D: React.FC = () => {
             loading="lazy"
           />
           <p className="text-xs font-mono-code text-slate-600 dark:text-neutral-400 mb-3 max-w-[230px]">
-            Lightweight preview active for low-memory device mode.
+            Interactive 3D Optical CAD Assembly
           </p>
           {profile.webglSupported && (
             <button
@@ -139,7 +139,7 @@ const Hero3D: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono-code font-bold uppercase rounded-lg border-2 border-slate-900 dark:border-white bg-amber-200 dark:bg-amber-400 text-slate-900 shadow-[2px_2px_0px_0px_#0f172a] active:scale-95 transition-transform"
             >
               <Box className="w-3.5 h-3.5" />
-              Launch 3D CAD
+              Inspect 3D CAD
             </button>
           )}
         </div>
@@ -202,6 +202,12 @@ const Hero3D: React.FC = () => {
               />
             </Canvas>
           </Suspense>
+
+          <div className="absolute bottom-3.5 right-4 z-20 pointer-events-none hidden sm:block">
+            <span className="px-2 py-0.5 rounded border border-slate-300 dark:border-neutral-700 bg-white/80 dark:bg-[#181818]/80 text-[9px] font-mono-code font-bold uppercase text-slate-600 dark:text-neutral-400">
+              magfy.stl • Optical CAD
+            </span>
+          </div>
         </div>
       )}
     </div>

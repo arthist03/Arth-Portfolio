@@ -1,18 +1,28 @@
-# Arth Kadiya — AI/ML & Biomedical Engineer
+# Arth Kadiya — Physical AI, Surgical Robotics & Biomedical ML
 
-> Portfolio and engineering profile for Arth Kadiya, working at the intersection of machine learning, computer vision, surgical robotics, and biomedical engineering.
+> Portfolio and engineering profile for Arth Kadiya (IIT Jodhpur & AIIMS Jodhpur), working across surgical robotics perception, clinical biosignal machine learning, and edge diagnostic hardware.
 
 - Website: https://arthkadiya.me/
 - Email: arthpk09@gmail.com
 - GitHub: https://github.com/arthist03
 - LinkedIn: https://linkedin.com/in/arthkadiya
 
-## Summary
-Arth Kadiya is pursuing a joint Masters in Medical Technologies at IIT Jodhpur and AIIMS Jodhpur (2025–2027), building diagnostic algorithms, medical computer vision pipelines, and clinical hardware systems.
+## Peer-Reviewed Publication
+- **Title:** Improved classification of term and preterm births from electrohysterogram signals using machine learning with model error features
+- **Authors:** Omkar S. Powar, Arth Kadiya, Prakash Pawar, Mithun Kanchan
+- **Journal:** Discover Applied Sciences (Springer Nature), Vol. 8, Issue 5, Article 526 (March 18, 2026) — Open Access (CC BY 4.0)
+- **DOI / URL:** https://link.springer.com/article/10.1007/s42452-026-08571-8
+- **PDF:** https://link.springer.com/content/pdf/10.1007/s42452-026-08571-8.pdf
+- **Summary:** Analyzed 3-channel electrohysterogram (EHG) signals across 300 pregnancies and introduced an autoregressive model-error predictor, achieving 92.50% accuracy (94.69% AUC-ROC) with Gradient Boosting and 92.36% accuracy (95.85% AUC-ROC) with SVM.
+
+## Open-Source Robotics & Hardware Repositories
+- **Gestural Dual-Mode Medical Manipulator (C++ / MPU6050):** https://github.com/arthist03/Gestural-Dual-Mode-Medical-Manipulator
+- **Surgical Robotics Kinematics (MATLAB):** https://github.com/arthist03/robotics-from-scratch
+- **Digital Stethoscope Hardware (C++ / Arduino):** https://github.com/arthist03/Digital_stethoscope
 
 ## Education
 - **Masters in Medical Technologies** — Indian Institute of Technology Jodhpur & AIIMS Jodhpur (2025–2027)
-- **B.Tech in Biomedical Engineering** — Manipal Institute of Technology, Manipal (2022–2025)
+- **B.Tech in Biomedical Engineering** — Manipal Institute of Technology, Manipal (2022–2025) • IEEE EMBS Manipal chapter committee contributor
 - **Diploma in Biomedical Engineering** — Ganpat University, Mehsana (2019–2022)
 
 ## Experience
@@ -21,12 +31,13 @@ Arth Kadiya is pursuing a joint Masters in Medical Technologies at IIT Jodhpur a
 - **Biomedical Engineering Intern** — Wockhardt Hospitals Ltd, Rajkot (June 2023 – July 2023): Preventive maintenance, calibration, and troubleshooting on critical care clinical equipment.
 - **Biomedical Engineering Intern** — Zydus Hospitals, Ahmedabad (April 2022 – July 2022): Diagnostic device performance verification and clinical safety testing.
 
-## Selected Projects
-- **Preterm Pregnancy Risk Prediction**: Clinical risk classifier evaluating maternal physiological parameters with Random Forest and SVM classifiers (Python, Scikit-learn).
-- **Real-Time Hand Gesture Classification**: Touchless vision pipeline combining MediaPipe hand landmarks, OpenCV, and a CNN classifier.
+## Featured Projects
+- **Preterm Pregnancy Risk Prediction**: Clinical risk assessment model evaluating maternal physiological parameters with Random Forest and SVM classifiers (Python, Scikit-learn).
+- **Real-Time Hand Gesture Classification**: Computer vision pipeline combining MediaPipe skeletal hand tracking, OpenCV, and CNN classification.
+- **Customer Churn Prediction Network**: TensorFlow deep neural network for retention modeling (`https://github.com/arthist03/Predict-Customer-Churn`).
 - **AI-Assisted Ophthalmic Care App**: Android app in Kotlin and Firebase running TensorFlow Lite on-device retinal image screening (`https://github.com/arthist03/Eye-Care-For-You`).
-- **Customer Churn Prediction Network**: TensorFlow deep neural network for customer retention modeling (`https://github.com/arthist03/Predict-Customer-Churn`).
-- **Magic ML Model Visualization**: Interactive Python dashboard for visualizing decision surfaces and training metrics (`https://github.com/arthist03/Magic-ML`).
+- **Magic ML Model Visualization**: Interactive Python dashboard for visualizing ML decision surfaces and training metrics (`https://github.com/arthist03/Magic-ML`).
+- **Additional Engineering Repositories**: 24+ public implementations covering biomedical signals, firmware, vision, and surgical robotics (`https://github.com/arthist03`).
 
 ## Core Technical Stack
-Python, PyTorch, TensorFlow, TensorFlow Lite, OpenCV, MediaPipe, Unity & Vuforia, Kotlin, Firebase, React, Vite, Tailwind CSS.
+Python, PyTorch, TensorFlow, OpenCV, MediaPipe, Unity & Vuforia, Kotlin, Firebase, React, Vite, Tailwind CSS.
