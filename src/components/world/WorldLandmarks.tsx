@@ -666,6 +666,8 @@ function createPitWallTimingTexture(): THREE.CanvasTexture {
  * - Continuous Pit Apron Walkway & Bright Orange/Red Pit Box Stall centered at t = 0.50
  * - Side 80 km/h FIA Speed Limit & Pit Exit Markers + Wheel-Gun Boom & 5-Lamp Release Bar
  */
+const PIT_GARAGE_BAY_NUMBERS = ['06', '07', '08', '09', '10', '11', '12'] as const;
+
 const PitLaneComplex3D: React.FC<{
   pitCurve: THREE.CatmullRomCurve3;
   isNight: boolean;
@@ -674,9 +676,10 @@ const PitLaneComplex3D: React.FC<{
   const speed80Tex = useMemo(() => createPitSpeedBoardTexture('80', 'PIT LIMIT', '#1d4ed8'), []);
   const exitGoTex = useMemo(() => createPitSpeedBoardTexture('GO', 'PIT EXIT', '#047857'), []);
   const boxFloorTex = useMemo(() => createPitBoxFloorTexture(), []);
-  const bay01Tex = useMemo(() => createPitGarageInteriorTexture('08', false), []);
-  const bay02Tex = useMemo(() => createPitGarageInteriorTexture('09', true), []);
-  const bay03Tex = useMemo(() => createPitGarageInteriorTexture('10', false), []);
+  const bayTextures = useMemo(
+    () => PIT_GARAGE_BAY_NUMBERS.map((num) => createPitGarageInteriorTexture(num, num === '09')),
+    []
+  );
   const paddockGlassTex = useMemo(() => createPaddockGlassTexture(), []);
   const pitWallScreenTex = useMemo(() => createPitWallTimingTexture(), []);
 
@@ -685,9 +688,7 @@ const PitLaneComplex3D: React.FC<{
       speed80Tex.dispose();
       exitGoTex.dispose();
       boxFloorTex.dispose();
-      bay01Tex.dispose();
-      bay02Tex.dispose();
-      bay03Tex.dispose();
+      bayTextures.forEach((tex) => tex.dispose());
       paddockGlassTex.dispose();
       pitWallScreenTex.dispose();
     };
@@ -695,9 +696,7 @@ const PitLaneComplex3D: React.FC<{
     speed80Tex,
     exitGoTex,
     boxFloorTex,
-    bay01Tex,
-    bay02Tex,
-    bay03Tex,
+    bayTextures,
     paddockGlassTex,
     pitWallScreenTex,
   ]);
@@ -719,61 +718,69 @@ const PitLaneComplex3D: React.FC<{
   }, [pitCurve]);
 
   const lampColor = isActiveStop ? '#10b981' : '#dc2626';
-  const bayOffsets = [-21.0, -15.0, -9.0, -3.0, 3.0, 9.0, 15.0, 21.0];
-  const standOffsets = [-18.0, -12.0, -6.0, 0.0, 6.0, 12.0, 18.0];
+  const bayOffsets = [-16.2, -10.8, -5.4, 0, 5.4, 10.8, 16.2];
+  const standOffsets = [-12.0, -6.0, 0.0, 6.0, 12.0];
 
   return (
     <group>
-      {/* SLEEK PIT ENTRY 80 KM/H SPEED LIMIT SIGNPOST */}
+      {/* SLEEK PIT ENTRY 80 KM/H SPEED LIMIT SIGNPOST (pole terminates below sign backing) */}
       <group
         position={[anchors.entry.pos.x, anchors.entry.pos.y, anchors.entry.pos.z]}
         rotation={[0, anchors.entry.yaw, 0]}
       >
-        <mesh position={[-3.3, 1.45, 0]} castShadow>
-          <cylinderGeometry args={[0.07, 0.09, 2.9, 8]} />
+        <mesh position={[-3.35, 1.13, 0]} castShadow>
+          <cylinderGeometry args={[0.065, 0.085, 2.26, 8]} />
           <meshStandardMaterial color="#facc15" metalness={0.5} roughness={0.4} />
         </mesh>
-        <mesh position={[-3.3, 2.9, 0.05]}>
-          <planeGeometry args={[1.25, 1.25]} />
+        <mesh position={[-3.35, 2.88, 0]} castShadow>
+          <boxGeometry args={[1.28, 1.28, 0.08]} />
+          <meshStandardMaterial color="#0f172a" metalness={0.6} roughness={0.35} />
+        </mesh>
+        <mesh position={[-3.35, 2.88, 0.045]}>
+          <planeGeometry args={[1.22, 1.22]} />
           <meshBasicMaterial map={speed80Tex} />
         </mesh>
-        <mesh position={[-3.3, 2.9, -0.05]} rotation={[0, Math.PI, 0]}>
-          <planeGeometry args={[1.25, 1.25]} />
+        <mesh position={[-3.35, 2.88, -0.045]} rotation={[0, Math.PI, 0]}>
+          <planeGeometry args={[1.22, 1.22]} />
           <meshBasicMaterial map={speed80Tex} />
         </mesh>
       </group>
 
-      {/* SLEEK PIT EXIT SIGNPOST */}
+      {/* SLEEK PIT EXIT SIGNPOST (pole terminates below sign backing) */}
       <group
         position={[anchors.exit.pos.x, anchors.exit.pos.y, anchors.exit.pos.z]}
         rotation={[0, anchors.exit.yaw, 0]}
       >
-        <mesh position={[-3.3, 1.45, 0]} castShadow>
-          <cylinderGeometry args={[0.07, 0.09, 2.9, 8]} />
+        <mesh position={[-3.35, 1.13, 0]} castShadow>
+          <cylinderGeometry args={[0.065, 0.085, 2.26, 8]} />
           <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.3} />
         </mesh>
-        <mesh position={[-3.3, 2.9, 0.05]}>
-          <planeGeometry args={[1.2, 1.2]} />
+        <mesh position={[-3.35, 2.88, 0]} castShadow>
+          <boxGeometry args={[1.24, 1.24, 0.08]} />
+          <meshStandardMaterial color="#0f172a" metalness={0.6} roughness={0.35} />
+        </mesh>
+        <mesh position={[-3.35, 2.88, 0.045]}>
+          <planeGeometry args={[1.18, 1.18]} />
           <meshBasicMaterial map={exitGoTex} />
         </mesh>
-        <mesh position={[-3.3, 2.9, -0.05]} rotation={[0, Math.PI, 0]}>
-          <planeGeometry args={[1.2, 1.2]} />
+        <mesh position={[-3.35, 2.88, -0.045]} rotation={[0, Math.PI, 0]}>
+          <planeGeometry args={[1.18, 1.18]} />
           <meshBasicMaterial map={exitGoTex} />
         </mesh>
       </group>
 
-      {/* FULL 52M 8-BAY FORMULA 1 PIT COMPLEX + CONTINUOUS PIT WALL STANDS (tPit = 0.50) */}
+      {/* 38M 7-BAY FORMULA 1 PIT COMPLEX + CONTINUOUS PIT WALL STANDS (centered on tPit = 0.50) */}
       <group
         position={[anchors.mid.pos.x, anchors.mid.pos.y, anchors.mid.pos.z]}
         rotation={[0, anchors.mid.yaw, 0]}
       >
-        {/* Continuous Pit Lane Orange/Red Apron Guide Strip & Highlighted Pit Box Stall */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[2.25, 0.054, 0]}>
-          <planeGeometry args={[0.38, 52.0]} />
+        {/* Continuous Pit Lane Orange Apron Edge Strip (cleanly flanking white garage apron at x = +2.35) */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[2.18, 0.056, 0]}>
+          <planeGeometry args={[0.32, 39.2]} />
           <meshBasicMaterial color="#ea580c" />
         </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.062, 0]}>
-          <planeGeometry args={[3.35, 6.9]} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.064, 0]}>
+          <planeGeometry args={[3.15, 6.8]} />
           <meshBasicMaterial
             map={boxFloorTex}
             transparent
@@ -783,15 +790,28 @@ const PitLaneComplex3D: React.FC<{
           />
         </mesh>
 
-        {/* Continuous Left Concrete FIA Pit Wall + Wire Debris Catch Fence + 7 Team Command Pods */}
+        {/* Continuous Left Concrete FIA Pit Wall + Debris Catch Fence + 5 Team Command Pods + Entry/Exit Attenuators */}
         <group position={[-3.8, 0, 0]}>
           <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.55, 0.9, 50.0]} />
+            <boxGeometry args={[0.55, 0.9, 39.2]} />
             <meshStandardMaterial color="#d1d5db" roughness={0.65} metalness={0.15} />
           </mesh>
+          {/* Tapered Yellow/Black FIA Safety Attenuator Nose Cones at Pit Entry & Exit */}
+          {[19.95, -19.95].map((nz) => (
+            <group key={nz} position={[0, 0.45, nz]}>
+              <mesh castShadow>
+                <boxGeometry args={[0.56, 0.88, 0.72]} />
+                <meshStandardMaterial color="#eab308" roughness={0.45} />
+              </mesh>
+              <mesh position={[0, 0.16, nz > 0 ? 0.18 : -0.18]}>
+                <boxGeometry args={[0.58, 0.18, 0.36]} />
+                <meshStandardMaterial color="#0f172a" roughness={0.5} />
+              </mesh>
+            </group>
+          ))}
           {/* Semi-transparent Mesh Catch Fence Panel Above Concrete Wall */}
           <mesh position={[0, 1.85, 0]}>
-            <planeGeometry args={[50.0, 2.0]} />
+            <planeGeometry args={[39.2, 2.0]} />
             <meshBasicMaterial
               color="#94a3b8"
               transparent
@@ -801,19 +821,19 @@ const PitLaneComplex3D: React.FC<{
             />
           </mesh>
           {/* Vertical Steel Fence Uprights Along Pit Wall */}
-          {Array.from({ length: 13 }, (_, fi) => -24 + fi * 4).map((fz) => (
+          {Array.from({ length: 11 }, (_, fi) => -19 + fi * 3.8).map((fz) => (
             <mesh key={fz} position={[0, 1.8, fz]}>
               <cylinderGeometry args={[0.04, 0.04, 2.2, 6]} />
               <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.28} />
             </mesh>
           ))}
-          {/* 7 Individual Team Pit Wall Timing Command Boxes Along the Pit Wall */}
+          {/* 5 Individual Team Pit Wall Timing Command Boxes Along the Pit Wall */}
           {standOffsets.map((sz, si) => (
             <group key={sz} position={[0.45, 0.92, sz]}>
               <mesh castShadow>
                 <boxGeometry args={[1.05, 1.05, 3.3]} />
                 <meshStandardMaterial
-                  color={si === 3 ? '#1e293b' : '#334155'}
+                  color={si === 2 ? '#1e293b' : '#334155'}
                   metalness={0.55}
                   roughness={0.35}
                 />
@@ -830,42 +850,38 @@ const PitLaneComplex3D: React.FC<{
           ))}
         </group>
 
-        {/* Long Continuous Concrete Pit Apron + 8-Bay Silver/Grey Concrete Pit Building (x = +5.7m right) */}
+        {/* Continuous Concrete Pit Garage Apron (starts cleanly at x = +2.35m, outside the pit box road!) */}
         <group position={[5.7, 0, 0]}>
-          {/* Continuous Clean Concrete Garage Apron Floor (52m long) */}
-          <mesh position={[-1.4, 0.058, 0]} receiveShadow>
-            <boxGeometry args={[8.8, 0.12, 52.0]} />
+          <mesh position={[-0.15, 0.046, 0]} receiveShadow>
+            <boxGeometry args={[6.4, 0.06, 39.2]} />
             <meshStandardMaterial color="#cbd5e1" roughness={0.78} metalness={0.1} />
           </mesh>
 
-          {/* Back Continuous Garage Structural Spine (50m long) */}
+          {/* Back Continuous Garage Structural Spine (38.8m long) */}
           <mesh position={[2.6, 2.25, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.45, 4.5, 50.0]} />
+            <boxGeometry args={[0.45, 4.5, 38.8]} />
             <meshStandardMaterial color="#94a3b8" roughness={0.55} metalness={0.3} />
           </mesh>
 
-          {/* 8 Uniform Architectural Concrete Garage Modules Matching Reference F1 Diagram */}
+          {/* 7 Sequentially Numbered Architectural Concrete Garage Modules (GARAGE 09 dead-center at z=0) */}
           {bayOffsets.map((bz, bi) => {
-            const isHeroBay = bi === 3 || bi === 4;
+            const isHeroBay = bi === 3;
             return (
               <group key={bz} position={[0, 0, bz]}>
-                {/* Recessed Interior Garage Wall Panel (Garage 09 highlighted on center bays) */}
                 <mesh position={[1.7, 2.15, 0]} rotation={[0, -Math.PI / 2, 0]}>
-                  <planeGeometry args={[5.4, 4.1]} />
-                  <meshBasicMaterial map={bi === 3 ? bay02Tex : bi % 2 === 0 ? bay01Tex : bay03Tex} />
+                  <planeGeometry args={[4.9, 4.1]} />
+                  <meshBasicMaterial map={bayTextures[bi]} />
                 </mesh>
-                {/* Concrete Bay Pier Columns */}
-                <mesh position={[-2.1, 2.25, -2.8]} castShadow>
-                  <boxGeometry args={[0.9, 4.5, 0.45]} />
+                <mesh position={[-2.1, 2.25, -2.5]} castShadow>
+                  <boxGeometry args={[0.85, 4.5, 0.42]} />
                   <meshStandardMaterial color="#d1d5db" roughness={0.52} metalness={0.22} />
                 </mesh>
-                <mesh position={[-2.1, 2.25, 2.8]} castShadow>
-                  <boxGeometry args={[0.9, 4.5, 0.45]} />
+                <mesh position={[-2.1, 2.25, 2.5]} castShadow>
+                  <boxGeometry args={[0.85, 4.5, 0.42]} />
                   <meshStandardMaterial color="#d1d5db" roughness={0.52} metalness={0.22} />
                 </mesh>
-                {/* Warm Shop Overhead LED Strip Light */}
                 <mesh position={[-0.4, 4.22, 0]}>
-                  <boxGeometry args={[2.8, 0.06, 4.6]} />
+                  <boxGeometry args={[2.8, 0.06, 4.2]} />
                   <meshStandardMaterial
                     color="#ffffff"
                     emissive={isHeroBay ? '#fef3c7' : '#e0f2fe'}
@@ -878,11 +894,11 @@ const PitLaneComplex3D: React.FC<{
 
           {/* Continuous Crisp Concrete Upper Paddock Floor Roof Deck + Red Racing Lip */}
           <mesh position={[0.1, 4.62, 0]} castShadow>
-            <boxGeometry args={[5.9, 0.34, 50.4]} />
+            <boxGeometry args={[5.9, 0.34, 39.2]} />
             <meshStandardMaterial color="#cbd5e1" roughness={0.5} metalness={0.25} />
           </mesh>
           <mesh position={[-2.86, 4.62, 0]}>
-            <boxGeometry args={[0.14, 0.38, 50.42]} />
+            <boxGeometry args={[0.14, 0.38, 39.22]} />
             <meshStandardMaterial
               color="#dc2626"
               emissive="#dc2626"
@@ -892,42 +908,52 @@ const PitLaneComplex3D: React.FC<{
 
           {/* Upper Level Panoramic Glass Paddock & Telemetry Suite */}
           <mesh position={[0.45, 5.95, 0]} castShadow>
-            <boxGeometry args={[4.8, 2.3, 38.0]} />
+            <boxGeometry args={[4.8, 2.3, 32.0]} />
             <meshStandardMaterial color="#1e293b" metalness={0.45} roughness={0.25} />
           </mesh>
           <mesh position={[-1.98, 5.95, 0]} rotation={[0, -Math.PI / 2, 0]}>
-            <planeGeometry args={[37.8, 2.26]} />
+            <planeGeometry args={[31.8, 2.26]} />
             <meshBasicMaterial map={paddockGlassTex} />
           </mesh>
           <mesh position={[0.25, 7.22, 0]} castShadow>
-            <boxGeometry args={[5.4, 0.24, 38.6]} />
+            <boxGeometry args={[5.4, 0.24, 32.6]} />
             <meshStandardMaterial color="#e2e8f0" roughness={0.4} metalness={0.45} />
           </mesh>
 
-          {/* Overhead Wheel-Gun Gantry Truss + 5-Lamp FIA Pit-Release Bar Over Center Pit Box */}
+          {/* Cantilevered Wheel-Gun Boom Truss + Attached 5-Lamp FIA Pit-Release Bar (zero floating poles) */}
           <group position={[-5.7, 0, 0]}>
-            <mesh position={[1.55, 4.35, -1.8]} castShadow>
-              <boxGeometry args={[3.7, 0.16, 0.18]} />
-              <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.2} />
-            </mesh>
-            <mesh position={[1.55, 4.35, 1.8]} castShadow>
-              <boxGeometry args={[3.7, 0.16, 0.18]} />
-              <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.2} />
-            </mesh>
-            {[-1.7, 1.7].map((hx) =>
-              [-1.65, 1.65].map((hz) => (
-                <mesh key={`${hx}-${hz}`} position={[hx, 3.25, hz]}>
-                  <cylinderGeometry args={[0.04, 0.04, 2.1, 8]} />
-                  <meshStandardMaterial color="#0f172a" roughness={0.6} />
+            {[-1.85, 1.85].map((bz) => (
+              <group key={bz} position={[0, 0, bz]}>
+                {/* Horizontal cantilever boom extending cleanly from garage roof fascia (x=+2.85) over pit box (x=-0.75) */}
+                <mesh position={[1.05, 4.38, 0]} castShadow>
+                  <boxGeometry args={[3.6, 0.16, 0.18]} />
+                  <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.2} />
                 </mesh>
-              ))
-            )}
-            <mesh position={[0, 3.65, -2.85]} castShadow>
+                {/* Angled steel tension stay connecting boom into garage roof column */}
+                <mesh position={[2.35, 4.82, 0]} rotation={[0, 0, 0.45]} castShadow>
+                  <cylinderGeometry args={[0.045, 0.045, 1.4, 8]} />
+                  <meshStandardMaterial color="#475569" metalness={0.85} roughness={0.25} />
+                </mesh>
+                {/* Overhead wheel-gun pneumatic drop reel attached flush under cantilever boom */}
+                <mesh position={[0.95, 4.02, 0]}>
+                  <cylinderGeometry args={[0.05, 0.05, 0.56, 8]} />
+                  <meshStandardMaterial color="#0f172a" roughness={0.5} />
+                </mesh>
+              </group>
+            ))}
+            {/* Twin vertical signal-bar mounting brackets hanging directly from the forward boom (z=-1.85) */}
+            {[-0.65, 0.65].map((sx) => (
+              <mesh key={sx} position={[sx, 4.0, -1.85]}>
+                <cylinderGeometry args={[0.04, 0.04, 0.68, 8]} />
+                <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
+              </mesh>
+            ))}
+            <mesh position={[0, 3.65, -1.85]} castShadow>
               <boxGeometry args={[2.1, 0.44, 0.22]} />
               <meshStandardMaterial color="#090d16" metalness={0.75} roughness={0.3} />
             </mesh>
             {[-0.72, -0.36, 0, 0.36, 0.72].map((lx) => (
-              <mesh key={lx} position={[lx, 3.65, -2.72]}>
+              <mesh key={lx} position={[lx, 3.65, -1.72]}>
                 <sphereGeometry args={[0.11, 12, 12]} />
                 <meshStandardMaterial
                   color={lampColor}
@@ -938,9 +964,9 @@ const PitLaneComplex3D: React.FC<{
             ))}
           </group>
 
-          {/* Pirelli Tire Compound Racks Flanking Hero Pit Box */}
+          {/* Pirelli Tire Compound Racks Flanking Hero Pit Box on Garage Apron */}
           {[-4.3, 4.3].map((tz, ti) => (
-            <group key={tz} position={[-3.3, 0.14, tz]}>
+            <group key={tz} position={[-2.95, 0.08, tz]}>
               {[0, 0.38, 0.76].map((ty, layerIdx) => (
                 <group key={layerIdx} position={[0, ty + 0.18, 0]}>
                   <mesh castShadow>
@@ -1045,7 +1071,8 @@ const StationTVBillboard: React.FC<{
   rotationY: number;
   isNight: boolean;
   isActiveStop: boolean;
-}> = ({ spec, position, terrainY, rotationY, isNight, isActiveStop }) => {
+  extraHeight?: number;
+}> = ({ spec, position, terrainY, rotationY, isNight, isActiveStop, extraHeight = 0 }) => {
   const copy = TV_STATION_COPY[spec.id];
   const previewTex = useMemo(
     () =>
@@ -1063,6 +1090,10 @@ const StationTVBillboard: React.FC<{
 
   useEffect(() => () => previewTex.dispose(), [previewTex]);
 
+  const poleHeight = 2.4 + extraHeight;
+  const poleCenterY = poleHeight * 0.5 + 0.1;
+  const boardCenterY = 2.65 + extraHeight;
+
   return (
     <group position={[position.x, terrainY, position.z]} rotation={[0, rotationY + 0.38, 0]}>
       <mesh position={[0, -0.25, 0]} castShadow receiveShadow>
@@ -1079,18 +1110,18 @@ const StationTVBillboard: React.FC<{
       </mesh>
 
       {[-1.3, 1.3].map((sx, i) => (
-        <mesh key={i} position={[sx, 1.3, -0.05]} castShadow>
-          <cylinderGeometry args={[0.11, 0.14, 2.4, 12]} />
+        <mesh key={i} position={[sx, poleCenterY, -0.05]} castShadow>
+          <cylinderGeometry args={[0.11, 0.14, poleHeight, 12]} />
           <meshStandardMaterial color="#334155" metalness={0.88} roughness={0.22} />
         </mesh>
       ))}
 
-      <mesh position={[0, 2.65, 0]} castShadow receiveShadow>
+      <mesh position={[0, boardCenterY, 0]} castShadow receiveShadow>
         <boxGeometry args={[4.9, 3.15, 0.2]} />
         <meshPhysicalMaterial color="#18181b" metalness={0.9} roughness={0.18} clearcoat={0.6} />
       </mesh>
 
-      <mesh position={[0, 4.26, 0.05]}>
+      <mesh position={[0, boardCenterY + 1.61, 0.05]}>
         <boxGeometry args={[4.6, 0.05, 0.08]} />
         <meshStandardMaterial
           color={spec.accentHex}
@@ -1099,14 +1130,14 @@ const StationTVBillboard: React.FC<{
         />
       </mesh>
 
-      <mesh position={[0, 2.65, 0.11]}>
+      <mesh position={[0, boardCenterY, 0.11]}>
         <planeGeometry args={[4.62, 2.86]} />
         <meshBasicMaterial map={previewTex} />
       </mesh>
 
       {isNight && (
         <pointLight
-          position={[0, 2.7, 1.8]}
+          position={[0, boardCenterY + 0.05, 1.8]}
           color={spec.accentHex}
           intensity={isActiveStop ? 12 : 5}
           distance={14}
@@ -1254,10 +1285,11 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
       }
     }
 
-    // Authentic F1 Braking Countdown Boards (150m / 100m / 50m) upstream of major braking zones
-    [0.125, 0.295, 0.465, 0.635, 0.892].forEach((zoneStartU) => {
+    // Authentic F1 Braking Countdown Boards (150m / 100m / 50m) upstream of major braking zones (kept clear of pit fork)
+    [0.125, 0.295, 0.465, 0.635, 0.745].forEach((zoneStartU) => {
       [0, 1, 2].forEach((stepIdx) => {
         const bu = (zoneStartU + stepIdx * 0.009) % 1;
+        if (bu >= PIT_ENTRY_U - 0.015 && bu <= PIT_EXIT_U + 0.015) return;
         curve.getPointAt(bu, pt);
         curve.getTangentAt(bu, tan);
         right.crossVectors(tan, up).normalize();
@@ -1293,7 +1325,7 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
     const pitTan = pitCurve.getTangentAt(PIT_BOX_T);
     const pitYaw = Math.atan2(-pitTan.x, -pitTan.z);
     const pitRight = new THREE.Vector3().crossVectors(pitTan, new THREE.Vector3(0, 1, 0)).normalize();
-    const pitTvPos = pitPos.clone().addScaledVector(pitRight, -5.8).addScaledVector(pitTan, 2.6);
+    const pitTvPos = pitPos.clone().addScaledVector(pitRight, -6.0).addScaledVector(pitTan, 4.4);
     return { pitTvPos, terrainY: pitPos.y, pitYaw };
   }, [pitCurve]);
 
@@ -1404,9 +1436,6 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
       <mesh geometry={roadBundle.pitBlendLineGeo}>
         <meshBasicMaterial color="#facc15" />
       </mesh>
-      <mesh geometry={roadBundle.pitWallGeo} castShadow receiveShadow>
-        <meshStandardMaterial color="#cbd5e1" roughness={0.62} metalness={0.2} />
-      </mesh>
       <PitLaneComplex3D
         pitCurve={pitCurve}
         isNight={isNight}
@@ -1419,6 +1448,7 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
         rotationY={pitTvTransform.pitYaw}
         isNight={isNight}
         isActiveStop={activeStationId === 'pitstop'}
+        extraHeight={1.45}
       />
       <instancedMesh
         ref={barriersInstancedRef}
@@ -1535,23 +1565,6 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
                 <planeGeometry args={[2.3, 0.14]} />
                 <meshBasicMaterial color={st.spec.accentHex} transparent opacity={0.88} />
               </mesh>
-              {st.spec.id === 'pitstop' && (
-                <>
-                  {/* Painted Red & White F1 Pit Box Borders on Asphalt */}
-                  <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-1.45, 0.01, 0]}>
-                    <planeGeometry args={[0.16, 5.6]} />
-                    <meshBasicMaterial color="#dc2626" />
-                  </mesh>
-                  <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.45, 0.01, 0]}>
-                    <planeGeometry args={[0.16, 5.6]} />
-                    <meshBasicMaterial color="#dc2626" />
-                  </mesh>
-                  <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -2.85]}>
-                    <planeGeometry args={[3.06, 0.24]} />
-                    <meshBasicMaterial color="#ffffff" />
-                  </mesh>
-                </>
-              )}
             </group>
 
             <group
