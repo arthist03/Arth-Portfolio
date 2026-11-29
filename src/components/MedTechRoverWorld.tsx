@@ -1,0 +1,2505 @@
+import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Environment, Lightformer, Sky, Stars, useProgress } from '@react-three/drei';
+import * as THREE from 'three';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  X,
+  RotateCcw,
+  User,
+  BookOpen,
+  Briefcase,
+  GraduationCap,
+  Layers,
+  Radio,
+  ChevronRight,
+  ChevronLeft,
+  ChevronDown,
+  Minimize2,
+  Maximize2,
+  Trophy,
+  CheckCircle2,
+  AlertTriangle,
+  Flag,
+  Clock,
+  Play,
+  Rewind,
+} from 'lucide-react';
+import { ProjectItem } from '../data/projects';
+import { getDeviceProfile } from '../utils/deviceTier';
+import {
+  IndiaAtmosphere,
+  IndiaWeatherState,
+  computeIndiaAtmosphere,
+  fetchLiveIndiaWeather,
+  getFallbackIndiaWeather,
+  getIndiaTimeSnapshot,
+} from '../utils/indiaAtmosphere';
+import { WorldLandmarks } from './world/WorldLandmarks';
+import { F1Car, WHEEL_RADIUS } from './world/F1Car';
+import { StationContentView } from './world/StationContentView';
+import { VictoryCelebration3D } from './world/VictoryCelebration3D';
+import { AKBrandEmblem } from './world/RoboticsF1Loader';
+import {
+  buildRacingLineSampler,
+  createJourneyCurve,
+  createPitLaneCurve,
+  PIT_BOX_T,
+  PIT_ENTRY_U,
+  PIT_EXIT_U,
+  PIT_STOP_SPEC,
+  STATIONS,
+  StationId,
+  StationSpec,
+} from './world/journeySpline';
+
+export interface MedTechRoverWorldProps {
+  isOpen: boolean;
+  onSelectProject: (project: ProjectItem) => void;
+  isModalOpen?: boolean;
+  onSceneReady?: () => void;
+  onReplayBoot?: () => void;
+  onEnterPitStop?: () => void;
+  pitExitSignal?: number;
+}
+
+type SubmitSequencePhase =
+  | 'idle'
+  | 'submitted'
+  | 'driving'
+  | 'celebrating'
+  | 'failed_tx'
+  | 'crash_driving'
+  | 'crashed';
+
+interface RailDriveInput {
+  forward: boolean;
+  backward: boolean;
+}
+
+interface DustParticle {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  age: number;
+  maxAge: number;
+}
+
+interface RainDrop {
+  x: number;
+  y: number;
+  z: number;
+  speed: number;
+}
+
+function wrapUnit(u: number): number {
+  return ((u % 1) + 1) % 1;
+}
+
+function shortestLoopDelta(target: number, current: number): number {
+  let d = target - current;
+  if (d > 0.5) d -= 1;
+  if (d < -0.5) d += 1;
+  return d;
+}
+
+const NORMAL_MAX_MPS = 148 / 3.6; // ~120-150 km/h normal cruise (modulates by road curvature)
+const HYPER_MAX_MPS = 190 / 3.6;  // ~180-190 km/h top sprint / DRS speed on straights & skips
+const PIT_MAX_MPS = 80 / 3.6;     // 80 km/h FIA F1 Pit Lane speed limit!
+
+export type PitLaneGoal = 'none' | 'pit_stop' | 'pit_exit';
+
+const scratchDummy = new THREE.Object3D();
+const scratchPos = new THREE.Vector3();
+const scratchTan = new THREE.Vector3();
+const scratchTanAhead = new THREE.Vector3();
+const scratchTanMid = new THREE.Vector3();
+const scratchTanFar = new THREE.Vector3();
+const scratchRight = new THREE.Vector3();
+const scratchCamDesired = new THREE.Vector3();
+const scratchLookDesired = new THREE.Vector3();
+const scratchCurrentLook = new THREE.Vector3(0, 1.4, 0);
+const UP_VEC = new THREE.Vector3(0, 1, 0);
+
+interface JourneySceneProps {
+  curve: THREE.CatmullRomCurve3;
+  pitCurve: THREE.CatmullRomCurve3;
+  inputRef: React.MutableRefObject<RailDriveInput>;
+  uTargetRef: React.MutableRefObject<number | null>;
+  travelDirRef: React.MutableRefObject<1 | -1 | 0>;
+  currentURef: React.MutableRefObject<number>;
+  targetSpeedMpsRef: React.MutableRefObject<number>;
+  wheelDeltaRef: React.MutableRefObject<number>;
+  pitLaneGoalRef: React.MutableRefObject<PitLaneGoal>;
+  atmosphere: IndiaAtmosphere;
+  isBraking: boolean;
+  victoryActive: boolean;
+  crashPhase: 'none' | 'approaching' | 'crashed';
+  onTriggerCrash: () => void;
+  activeStationId: StationId | null;
+  onStationChange: (id: StationId | null) => void;
+  onTelemetryUpdate: (
+    speedKmh: number,
+    lapPct: number,
+    isDocked: boolean,
+    isActivelyBraking: boolean,
+    inPitLane: boolean,
+    nearPitFork: boolean
+  ) => void;
+  resetSignal: number;
+  pitExitSignal?: number;
+  paused: boolean;
+  dustCapacity: number;
+  starCount: number;
+  shadowResolution: number;
+  shadowsEnabled: boolean;
+  loadSceneryProps: boolean;
+  isDesktop: boolean;
+  baseFov: number;
+}
+
+const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
+  curve,
+  pitCurve,
+  inputRef,
+  uTargetRef,
+  travelDirRef,
+  currentURef,
+  targetSpeedMpsRef,
+  wheelDeltaRef,
+  pitLaneGoalRef,
+  atmosphere,
+  isBraking,
+  victoryActive,
+  crashPhase,
+  onTriggerCrash,
+  activeStationId,
+  onStationChange,
+  onTelemetryUpdate,
+  resetSignal,
+  pitExitSignal = 0,
+  paused,
+  dustCapacity,
+  starCount,
+  shadowResolution,
+  shadowsEnabled,
+  loadSceneryProps,
+  isDesktop,
+  baseFov,
+}) => {
+  const { camera } = useThree();
+  const curveLength = useMemo(() => curve.getLength(), [curve]);
+  const pitCurveLength = useMemo(() => pitCurve.getLength(), [pitCurve]);
+  const sampleRacingLine = useMemo(() => buildRacingLineSampler(curve), [curve]);
+
+  const carGroupRef = useRef<THREE.Group>(null);
+  const bodyChassisRef = useRef<THREE.Group>(null);
+  const sunLightRef = useRef<THREE.DirectionalLight>(null);
+  const dustMeshRef = useRef<THREE.InstancedMesh>(null);
+  const rainMeshRef = useRef<THREE.InstancedMesh>(null);
+  const rainCount = isDesktop ? 150 : 75;
+
+  const rainPool = useMemo<RainDrop[]>(
+    () =>
+      Array.from({ length: rainCount }, (_, i) => ({
+        x: ((i * 37) % 36) - 18,
+        y: (i * 19) % 16,
+        z: ((i * 53) % 36) - 18,
+        speed: 19 + (i % 7) * 1.4,
+      })),
+    [rainCount]
+  );
+
+  const flKnuckleRef = useRef<THREE.Group>(null);
+  const frKnuckleRef = useRef<THREE.Group>(null);
+  const wheelSpinRefs = useRef<(THREE.Group | null)[]>([null, null, null, null]);
+
+  const railRef = useRef({
+    u: STATIONS[0].u,
+    uVel: 0,
+    inPitLane: false,
+    pitT: PIT_BOX_T,
+    pitSpeedMps: 0,
+    wheelSpin: 0,
+    distanceTravelled: 0,
+    driftSlip: 0,
+    crashSpin: 0,
+    crashLateral: 0,
+    longAccel: 0,
+    isBrakingNow: true,
+    dustCooldown: 0,
+    telemetryClock: 0,
+    lastStation: 'about' as StationId | null,
+    camInitialized: false,
+  });
+  const crashClockRef = useRef(0);
+
+  const dustPool = useMemo<DustParticle[]>(() => {
+    const arr: DustParticle[] = [];
+    for (let i = 0; i < dustCapacity; i++) {
+      arr.push({ x: 0, y: -20, z: 0, vx: 0, vy: 0, vz: 0, age: 1, maxAge: 1 });
+    }
+    return arr;
+  }, [dustCapacity]);
+
+  const dustCursorRef = useRef(0);
+
+  const [victoryPos, setVictoryPos] = useState(() => new THREE.Vector3());
+  const [victoryYaw, setVictoryYaw] = useState(0);
+  const victoryClockRef = useRef(0);
+
+  useEffect(() => {
+    if (crashPhase === 'crashed') crashClockRef.current = 0;
+  }, [crashPhase]);
+
+  useEffect(() => {
+    if (victoryActive) {
+      victoryClockRef.current = 0;
+      const p = new THREE.Vector3();
+      const t = new THREE.Vector3();
+      curve.getPointAt(railRef.current.u, p);
+      curve.getTangentAt(railRef.current.u, t);
+      setVictoryPos(p);
+      setVictoryYaw(Math.atan2(-t.x, -t.z));
+    }
+  }, [victoryActive, curve]);
+
+  useEffect(() => {
+    if (resetSignal === 0) return;
+    const r = railRef.current;
+    r.u = STATIONS[0].u;
+    r.uVel = 0;
+    r.inPitLane = false;
+    r.pitT = PIT_BOX_T;
+    r.pitSpeedMps = 0;
+    pitLaneGoalRef.current = 'none';
+    r.driftSlip = 0;
+    r.crashSpin = 0;
+    r.crashLateral = 0;
+    r.longAccel = 0;
+    r.isBrakingNow = true;
+    crashClockRef.current = 0;
+    r.lastStation = 'about';
+    currentURef.current = STATIONS[0].u;
+    uTargetRef.current = null;
+    travelDirRef.current = 0;
+    targetSpeedMpsRef.current = NORMAL_MAX_MPS;
+    if (bodyChassisRef.current) {
+      bodyChassisRef.current.rotation.set(0, 0, 0);
+      bodyChassisRef.current.position.y = 0;
+    }
+    onStationChange('about');
+    onTelemetryUpdate(0, 2, true, true, false, false);
+  }, [resetSignal, pitLaneGoalRef, currentURef, uTargetRef, travelDirRef, targetSpeedMpsRef, onStationChange, onTelemetryUpdate]);
+
+  // Snap car right inside the Pit Stop Box on the side Pit Road whenever exiting Classic Website before pit-exit launch
+  useEffect(() => {
+    if (pitExitSignal === 0) return;
+    const r = railRef.current;
+    r.inPitLane = true;
+    r.pitT = PIT_BOX_T;
+    r.pitSpeedMps = 0;
+    r.u = PIT_STOP_SPEC.u;
+    r.uVel = 0;
+    r.driftSlip = 0;
+    r.crashSpin = 0;
+    r.crashLateral = 0;
+    r.longAccel = 0;
+    r.isBrakingNow = true;
+    r.camInitialized = false;
+    r.lastStation = 'pitstop';
+    pitLaneGoalRef.current = 'pit_exit';
+    currentURef.current = PIT_STOP_SPEC.u;
+    uTargetRef.current = null;
+    travelDirRef.current = 0;
+    targetSpeedMpsRef.current = NORMAL_MAX_MPS;
+    onStationChange('pitstop');
+    onTelemetryUpdate(0, Math.round(PIT_STOP_SPEC.u * 100), true, true, true, false);
+  }, [pitExitSignal, pitLaneGoalRef, currentURef, uTargetRef, travelDirRef, targetSpeedMpsRef, onStationChange, onTelemetryUpdate]);
+
+  useFrame((_state, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    if (paused) return;
+    if (victoryActive) victoryClockRef.current += dt;
+    if (crashPhase === 'crashed') crashClockRef.current += dt;
+
+    const r = railRef.current;
+    const input = inputRef.current;
+
+    let activeOffset = 0;
+    let activeHeadingDelta = 0;
+    let signedSpeedMeters = 0;
+
+    if (r.inPitLane && crashPhase !== 'crashed') {
+      const prevSpeed = r.pitSpeedMps;
+      const absPrev = Math.abs(prevSpeed);
+
+      if (input.forward || input.backward) {
+        if (pitLaneGoalRef.current === 'pit_stop') pitLaneGoalRef.current = 'none';
+        const dir = input.forward ? 1 : -1;
+        const accel = (dir < 0 && prevSpeed > 1) || (dir > 0 && prevSpeed < -1) ? 28.0 : absPrev < 10 ? 11.5 : 17.5;
+        const nextSpeed = THREE.MathUtils.clamp(prevSpeed + dir * accel * dt, -PIT_MAX_MPS * 0.45, PIT_MAX_MPS);
+        r.pitSpeedMps = nextSpeed;
+        r.longAccel = (nextSpeed - prevSpeed) / Math.max(0.001, dt);
+        r.isBrakingNow = (dir < 0 && prevSpeed > 1) || Math.abs(nextSpeed) < 1.1;
+      } else if (pitLaneGoalRef.current === 'pit_stop') {
+        const diffT = PIT_BOX_T - r.pitT;
+        const distM = Math.abs(diffT) * pitCurveLength;
+        if (distM < 1.1 && absPrev < 1.4) {
+          r.pitT = PIT_BOX_T;
+          r.pitSpeedMps = 0;
+          r.longAccel = 0;
+          r.isBrakingNow = true;
+        } else {
+          let cap = PIT_MAX_MPS;
+          let zone = 0;
+          if (distM <= 6.5) {
+            cap = Math.max(1.6, Math.sqrt(2 * 13.0 * Math.max(0.2, distM)));
+            zone = 3;
+          } else if (distM <= 20.0) {
+            cap = Math.sqrt(2 * 18.0 * Math.max(0.4, distM));
+            zone = 2;
+          } else if (distM <= 38.0) {
+            cap = THREE.MathUtils.lerp(Math.sqrt(2 * 18.0 * 20.0), PIT_MAX_MPS, (distM - 20.0) / 18.0);
+            zone = 1;
+          }
+          const targetSigned = Math.sign(diffT) * Math.min(PIT_MAX_MPS, cap);
+          const diffSpd = targetSigned - prevSpeed;
+          const isDecel = (Math.sign(diffT) > 0 && diffSpd < -0.25) || (Math.sign(diffT) < 0 && diffSpd > 0.25);
+          const rate = isDecel ? (zone >= 3 ? 28.0 : zone === 2 ? 19.0 : 10.5) : absPrev < 10 ? 12.0 : 18.5;
+          const step = Math.min(Math.abs(diffSpd), rate * dt);
+          r.pitSpeedMps = THREE.MathUtils.clamp(prevSpeed + Math.sign(diffSpd) * step, -PIT_MAX_MPS, PIT_MAX_MPS);
+          r.longAccel = (r.pitSpeedMps - prevSpeed) / Math.max(0.001, dt);
+          r.isBrakingNow = isDecel && zone >= 2;
+        }
+      } else if (pitLaneGoalRef.current === 'pit_exit') {
+        const accel = absPrev < 10 ? 12.5 : 21.0;
+        const nextSpeed = Math.min(PIT_MAX_MPS, prevSpeed + accel * dt);
+        r.pitSpeedMps = nextSpeed;
+        r.longAccel = (nextSpeed - prevSpeed) / Math.max(0.001, dt);
+        r.isBrakingNow = false;
+      } else {
+        const nextSpeed = prevSpeed * Math.exp(-3.0 * dt);
+        r.pitSpeedMps = Math.abs(nextSpeed) < 0.35 ? 0 : nextSpeed;
+        r.longAccel = (r.pitSpeedMps - prevSpeed) / Math.max(0.001, dt);
+        r.isBrakingNow = Math.abs(r.pitSpeedMps) < 1.1;
+      }
+
+      r.pitT += (r.pitSpeedMps * dt) / pitCurveLength;
+      if (r.pitT >= 1.0 && r.pitSpeedMps >= 0) {
+        // Exact arc-length overshoot handoff back onto Main Road right before Contact (Station 06)
+        const exitOvershootM = Math.max(0, (r.pitT - 1.0) * pitCurveLength);
+        r.inPitLane = false;
+        r.u = wrapUnit(PIT_EXIT_U + exitOvershootM / curveLength);
+        r.uVel = r.pitSpeedMps / curveLength;
+        currentURef.current = r.u;
+        if (pitLaneGoalRef.current === 'pit_exit') {
+          const contactStation = STATIONS[STATIONS.length - 1];
+          uTargetRef.current = contactStation.u;
+          travelDirRef.current = 1;
+          targetSpeedMpsRef.current = NORMAL_MAX_MPS;
+        }
+        pitLaneGoalRef.current = 'none';
+      } else if (r.pitT <= 0.0 && r.pitSpeedMps < 0) {
+        const backOvershootM = Math.max(0, -r.pitT * pitCurveLength);
+        r.inPitLane = false;
+        r.u = wrapUnit(PIT_ENTRY_U - backOvershootM / curveLength);
+        r.uVel = r.pitSpeedMps / curveLength;
+        pitLaneGoalRef.current = 'none';
+      } else {
+        r.pitT = Math.max(0.0, Math.min(1.0, r.pitT));
+      }
+    }
+
+    if (!r.inPitLane) {
+      if (crashPhase === 'crashed') {
+        uTargetRef.current = null;
+        travelDirRef.current = 0;
+        r.uVel *= Math.exp(-5.5 * dt);
+        if (Math.abs(r.uVel) < 0.0005) r.uVel = 0;
+        r.longAccel = 0;
+        r.isBrakingNow = true;
+        r.crashSpin = THREE.MathUtils.lerp(r.crashSpin, 2.75, 1 - Math.exp(-7.5 * dt));
+        r.crashLateral = THREE.MathUtils.lerp(r.crashLateral, 3.05, 1 - Math.exp(-8.5 * dt));
+      } else {
+        if (Math.abs(wheelDeltaRef.current) > 0.0001) {
+          const base = uTargetRef.current ?? r.u;
+          travelDirRef.current = wheelDeltaRef.current >= 0 ? 1 : -1;
+          uTargetRef.current = wrapUnit(base + wheelDeltaRef.current);
+          targetSpeedMpsRef.current = NORMAL_MAX_MPS;
+          wheelDeltaRef.current = 0;
+        }
+
+        const activeMaxMeters = targetSpeedMpsRef.current;
+        const prevSpeedMps = r.uVel * curveLength;
+        const currentSpeedAbs = Math.abs(prevSpeedMps);
+
+        const lookSign = r.uVel < -0.001 || (uTargetRef.current !== null && travelDirRef.current === -1) ? -1 : 1;
+        curve.getTangentAt(r.u, scratchTan);
+        curve.getTangentAt(wrapUnit(r.u + lookSign * 0.024), scratchTanMid);
+        curve.getTangentAt(wrapUnit(r.u + lookSign * 0.052), scratchTanFar);
+        const midAngle = scratchTan.angleTo(scratchTanMid);
+        const farAngle = scratchTanMid.angleTo(scratchTanFar);
+        const upcomingCornerSeverity = THREE.MathUtils.clamp(Math.max(midAngle, farAngle * 0.85) / 0.68, 0, 1);
+
+        if (input.forward || input.backward) {
+          uTargetRef.current = null;
+          travelDirRef.current = 0;
+          targetSpeedMpsRef.current = NORMAL_MAX_MPS;
+          const dir = input.forward ? 1 : -1;
+          const launchRate =
+            currentSpeedAbs < 11.5 ? 13.0 : currentSpeedAbs < 32.0 ? 25.0 : 21.0;
+          const brakingReverse = (dir < 0 && prevSpeedMps > 1.2) || (dir > 0 && prevSpeedMps < -1.2);
+          const manualAccel = brakingReverse ? 38.0 : launchRate;
+          // Road-dependent pace: sprint up to ~185 km/h on flat straights, cruise ~120-148 km/h through bends
+          const straightSprintCap = upcomingCornerSeverity <= 0.09 ? HYPER_MAX_MPS * 0.97 : NORMAL_MAX_MPS;
+          const cornerCapMps =
+            dir > 0 && upcomingCornerSeverity > 0.14
+              ? Math.max(118 / 3.6, NORMAL_MAX_MPS * (1 - upcomingCornerSeverity * 0.24))
+              : dir > 0
+                ? straightSprintCap
+                : NORMAL_MAX_MPS * 0.45;
+          const nextSpeed = THREE.MathUtils.clamp(
+            prevSpeedMps + dir * manualAccel * dt,
+            -NORMAL_MAX_MPS * 0.45,
+            cornerCapMps
+          );
+          r.uVel = nextSpeed / curveLength;
+          r.longAccel = (nextSpeed - prevSpeedMps) / Math.max(0.001, dt);
+          r.isBrakingNow = brakingReverse || currentSpeedAbs < 1.1;
+        } else if (uTargetRef.current !== null) {
+          const rawShortest = shortestLoopDelta(uTargetRef.current, r.u);
+          const travelDir = travelDirRef.current;
+          let err: number;
+          if (travelDir === 1) {
+            const forwardArc = ((uTargetRef.current - r.u) % 1 + 1) % 1;
+            err = forwardArc <= 0.02 || forwardArc >= 0.992 ? rawShortest : forwardArc;
+          } else if (travelDir === -1) {
+            const backwardArc = ((r.u - uTargetRef.current) % 1 + 1) % 1;
+            err = backwardArc <= 0.02 || backwardArc >= 0.992 ? rawShortest : -backwardArc;
+          } else {
+            err = rawShortest;
+          }
+          const absErr = Math.abs(err);
+          const distMeters = absErr * curveLength;
+          if (absErr < 0.0014 && Math.abs(r.uVel) < 0.015) {
+            r.u = uTargetRef.current;
+            r.uVel = 0;
+            r.longAccel = 0;
+            r.isBrakingNow = true;
+            uTargetRef.current = null;
+            travelDirRef.current = 0;
+            targetSpeedMpsRef.current = NORMAL_MAX_MPS;
+          } else {
+            // Road-dependent F1 speed: ~180-190 km/h on clear straights, ~120-150 km/h through technical bends
+            const baseRoadMax =
+              activeMaxMeters > NORMAL_MAX_MPS + 5
+                ? activeMaxMeters
+                : upcomingCornerSeverity <= 0.08
+                  ? HYPER_MAX_MPS * 0.96
+                  : activeMaxMeters;
+            const cornerTargetMps =
+              upcomingCornerSeverity > 0.14
+                ? Math.max(118 / 3.6, baseRoadMax * (1 - upcomingCornerSeverity * 0.34))
+                : baseRoadMax;
+
+            // 2. Multi-stage progressive F1 braking ("before braking: slow, slow, slow, then brake")
+            // If heading into Pit Entry (pit_stop), taper smoothly to Pit Limit (80 km/h) instead of stopping!
+            const isEnteringPit =
+              pitLaneGoalRef.current === 'pit_stop' &&
+              uTargetRef.current !== null &&
+              Math.abs(shortestLoopDelta(uTargetRef.current, PIT_ENTRY_U)) < 0.02;
+
+            let distanceCapMps = cornerTargetMps;
+            let brakingZone = 0;
+            if (isEnteringPit) {
+              if (distMeters <= 75.0) {
+                const pitTaper = THREE.MathUtils.clamp(distMeters / 75.0, 0, 1);
+                distanceCapMps = THREE.MathUtils.lerp(PIT_MAX_MPS * 0.96, cornerTargetMps, pitTaper);
+                brakingZone = prevSpeedMps > PIT_MAX_MPS ? 2 : 0;
+              }
+            } else if (distMeters <= 8.0) {
+              distanceCapMps = Math.max(1.8, Math.sqrt(2 * 14.0 * Math.max(0.25, distMeters)));
+              brakingZone = 3;
+            } else if (distMeters <= 28.0) {
+              distanceCapMps = Math.sqrt(2 * 21.5 * Math.max(0.5, distMeters));
+              brakingZone = 2;
+            } else if (distMeters <= 62.0) {
+              const liftT = (distMeters - 28.0) / 34.0;
+              const trailEntryMps = Math.sqrt(2 * 21.5 * 28.0);
+              distanceCapMps = THREE.MathUtils.lerp(
+                Math.min(cornerTargetMps, trailEntryMps),
+                cornerTargetMps,
+                liftT
+              );
+              brakingZone = 1;
+            }
+
+            const desiredSpeedAbs = Math.min(cornerTargetMps, distanceCapMps);
+            const dirSignErr = Math.sign(err);
+            const desiredSpeedSigned = dirSignErr * desiredSpeedAbs;
+
+            let nextSpeed = prevSpeedMps;
+            const speedDiff = desiredSpeedSigned - prevSpeedMps;
+            const isDecelerating =
+              (dirSignErr > 0 && speedDiff < -0.25) || (dirSignErr < 0 && speedDiff > 0.25);
+
+            if (isDecelerating) {
+              const decelMps2 =
+                brakingZone >= 3 ? 32.0 : brakingZone === 2 ? 21.5 : 11.5;
+              const step = Math.min(Math.abs(speedDiff), decelMps2 * dt);
+              nextSpeed = prevSpeedMps + Math.sign(speedDiff) * step;
+              r.isBrakingNow = brakingZone >= 2 || Math.abs(speedDiff) > 2.2;
+            } else {
+              const overdriveBoost = activeMaxMeters > NORMAL_MAX_MPS + 5 ? 1.24 : 1.0;
+              const accelMps2 =
+                (currentSpeedAbs < 11.5
+                  ? 13.0
+                  : currentSpeedAbs < 32.0
+                    ? 25.0
+                    : 21.5) * overdriveBoost;
+              const step = Math.min(Math.abs(speedDiff), accelMps2 * dt);
+              nextSpeed = prevSpeedMps + Math.sign(speedDiff) * step;
+              r.isBrakingNow = false;
+            }
+
+            const speedEnvelopeMax = Math.max(activeMaxMeters, HYPER_MAX_MPS);
+            const cappedUVel = THREE.MathUtils.clamp(
+              nextSpeed / curveLength,
+              -speedEnvelopeMax / curveLength,
+              speedEnvelopeMax / curveLength
+            );
+            r.uVel = cappedUVel;
+            r.longAccel = (cappedUVel * curveLength - prevSpeedMps) / Math.max(0.001, dt);
+          }
+        } else {
+          const nextSpeed = prevSpeedMps * Math.exp(-2.6 * dt);
+          r.uVel = Math.abs(nextSpeed) < 0.35 ? 0 : nextSpeed / curveLength;
+          r.longAccel = (r.uVel * curveLength - prevSpeedMps) / Math.max(0.001, dt);
+          r.isBrakingNow = Math.abs(r.uVel * curveLength) < 1.1;
+        }
+        if (Math.abs(r.uVel) > HYPER_MAX_MPS / curveLength) {
+          r.uVel = Math.sign(r.uVel) * (HYPER_MAX_MPS / curveLength);
+        }
+      }
+
+      r.u = wrapUnit(r.u + r.uVel * dt);
+      currentURef.current = r.u;
+
+      // Zero-jerk arc-length continuous branch onto tangent-locked Pit Lane at PIT_ENTRY_U
+      if (
+        pitLaneGoalRef.current === 'pit_stop' &&
+        r.u >= PIT_ENTRY_U &&
+        r.u <= PIT_ENTRY_U + 0.018 &&
+        r.uVel >= 0
+      ) {
+        const overshootMeters = Math.max(0, (r.u - PIT_ENTRY_U) * curveLength);
+        r.inPitLane = true;
+        r.pitT = Math.min(0.18, overshootMeters / pitCurveLength);
+        r.pitSpeedMps = r.uVel * curveLength;
+        r.uVel = 0;
+        uTargetRef.current = null;
+        travelDirRef.current = 0;
+      }
+
+      // Trigger barrier crash while approaching About Station after failed message transmission
+      if (crashPhase === 'approaching' && r.u >= 0.948 && r.u < 0.992) {
+        onTriggerCrash();
+      }
+    }
+
+    if (r.inPitLane) {
+      pitCurve.getPointAt(r.pitT, scratchPos);
+      pitCurve.getTangentAt(r.pitT, scratchTan);
+      const lookPit = Math.min(1, r.pitT + 9.0 / pitCurveLength);
+      pitCurve.getTangentAt(lookPit, scratchTanAhead);
+      signedSpeedMeters = r.pitSpeedMps;
+      activeOffset = 0;
+      r.u = PIT_ENTRY_U + (PIT_EXIT_U - PIT_ENTRY_U) * r.pitT;
+      currentURef.current = r.u;
+    } else {
+      curve.getPointAt(r.u, scratchPos);
+      curve.getTangentAt(r.u, scratchTan);
+      const lookU = wrapUnit(r.u + 9.0 / curveLength);
+      curve.getTangentAt(lookU, scratchTanAhead);
+      signedSpeedMeters = r.uVel * curveLength;
+      const racingSample = sampleRacingLine(r.u);
+      activeOffset = racingSample.offset;
+      activeHeadingDelta = racingSample.headingDeltaRad;
+    }
+
+    scratchRight.crossVectors(scratchTan, UP_VEC).normalize();
+    const speedMag = Math.abs(signedSpeedMeters);
+
+    // Strictly grip track centerline/line on normal roads; drift ONLY on main-track tight turns (>= 0.24) at high speed (>= 115 km/h)!
+    const turnSigned =
+      (scratchTanAhead.x - scratchTan.x) * scratchRight.x +
+      (scratchTanAhead.z - scratchTan.z) * scratchRight.z;
+    const absTurn = Math.abs(turnSigned);
+    const isHighSpeed = !r.inPitLane && speedMag >= 38.0; // >= ~137 km/h high-speed corner drift
+    const sharpExcess = isHighSpeed ? Math.max(0, absTurn - 0.24) : 0;
+    const speedFactor = isHighSpeed ? Math.min(1.25, (speedMag - 34.0) / 18.0) : 0;
+    const dirSign = signedSpeedMeters >= 0 ? 1 : 0;
+    const targetDriftSlip = THREE.MathUtils.clamp(
+      Math.sign(turnSigned) * sharpExcess * 1.35 * speedFactor * dirSign,
+      -0.28,
+      0.28
+    );
+    r.driftSlip += (targetDriftSlip - r.driftSlip) * (1 - Math.exp(-9.5 * dt));
+
+    const yaw = Math.atan2(-scratchTan.x, -scratchTan.z);
+    const slopePitch = Math.asin(Math.max(-0.5, Math.min(0.5, scratchTan.y)));
+    const isDrifting = Math.abs(r.driftSlip) > 0.04 && speedMag > 11.0;
+    const isCrashing = crashPhase === 'crashed';
+
+    const trackOffset = isCrashing
+      ? THREE.MathUtils.clamp(activeOffset + r.crashLateral, -3.2, 3.25)
+      : THREE.MathUtils.clamp(activeOffset - Math.sin(r.driftSlip) * 0.45, -2.1, 2.1);
+
+    r.wheelSpin -= (signedSpeedMeters * dt) / WHEEL_RADIUS;
+    r.distanceTravelled += speedMag * dt;
+
+    if (carGroupRef.current) {
+      carGroupRef.current.position
+        .copy(scratchPos)
+        .addScaledVector(scratchRight, trackOffset);
+      carGroupRef.current.rotation.set(
+        0,
+        yaw - activeHeadingDelta * 0.72 - r.driftSlip - r.crashSpin,
+        0
+      );
+    }
+
+    if (bodyChassisRef.current) {
+      const accelPitch = THREE.MathUtils.clamp(-r.longAccel * 0.00055, -0.015, 0.011);
+      const pitch = isCrashing ? -0.09 : slopePitch + accelPitch;
+      const roll = isCrashing
+        ? 0.14
+        : THREE.MathUtils.clamp(turnSigned * 0.38 * speedFactor, -0.052, 0.052);
+      const heave =
+        !isCrashing && speedMag > 1.0 ? Math.sin(r.distanceTravelled * 3.8) * 0.004 : 0;
+      const suspensionBlend = 1 - Math.exp(-10 * dt);
+      bodyChassisRef.current.rotation.x +=
+        (pitch - bodyChassisRef.current.rotation.x) * suspensionBlend;
+      bodyChassisRef.current.rotation.z +=
+        (roll - bodyChassisRef.current.rotation.z) * suspensionBlend;
+      bodyChassisRef.current.position.y = heave;
+    }
+
+    for (let i = 0; i < 4; i++) {
+      const ref = wheelSpinRefs.current[i];
+      if (ref) ref.rotation.x = -r.wheelSpin;
+    }
+
+    r.dustCooldown -= dt;
+    if (
+      (isCrashing && crashClockRef.current < 2.2 && r.dustCooldown <= 0) ||
+      (!isCrashing && speedMag > 8.0 && r.dustCooldown <= 0)
+    ) {
+      r.dustCooldown = isCrashing ? 0.014 : isDrifting ? 0.013 : 0.032;
+      const tireTrackHalf = isCrashing ? 0.65 : isDrifting ? 0.84 : 0.56;
+      const side = (dustCursorRef.current % 2 === 0 ? tireTrackHalf : -tireTrackHalf) + trackOffset;
+      const driftSlideVel = isCrashing
+        ? (Math.random() - 0.5) * 2.4
+        : -Math.sign(r.driftSlip || 1) * (isDrifting ? 1.8 : 0.15);
+      const pt = dustPool[dustCursorRef.current];
+      pt.x = scratchPos.x - scratchTan.x * (isCrashing ? 0.2 : 2.15) + scratchRight.x * side;
+      pt.y = scratchPos.y + (isCrashing ? 0.35 : 0.13);
+      pt.z = scratchPos.z - scratchTan.z * (isCrashing ? 0.2 : 2.15) + scratchRight.z * side;
+      pt.vx =
+        (isCrashing ? (Math.random() - 0.5) * 1.8 : -scratchTan.x * 1.5) +
+        scratchRight.x * driftSlideVel;
+      pt.vy = (isCrashing ? 1.65 : isDrifting ? 0.95 : 0.45) + Math.random() * 0.55;
+      pt.vz =
+        (isCrashing ? (Math.random() - 0.5) * 1.8 : -scratchTan.z * 1.5) +
+        scratchRight.z * driftSlideVel;
+      pt.age = 0;
+      pt.maxAge = isCrashing ? 0.85 : isDrifting ? 0.52 : 0.32;
+      dustCursorRef.current = (dustCursorRef.current + 1) % dustCapacity;
+    }
+
+    if (dustMeshRef.current) {
+      for (let i = 0; i < dustCapacity; i++) {
+        const pt = dustPool[i];
+        if (pt.age < pt.maxAge) {
+          pt.age += dt;
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.z += pt.vz * dt;
+          const growth = pt.maxAge > 0.4 ? 0.65 + (pt.age / pt.maxAge) * 0.45 : 0.34;
+          const s = Math.max(0.001, (1 - pt.age / pt.maxAge * 0.72) * growth);
+          scratchDummy.position.set(pt.x, pt.y, pt.z);
+          scratchDummy.rotation.set(pt.age * 3, pt.age * 2, 0);
+          scratchDummy.scale.set(s, s, s);
+        } else {
+          scratchDummy.position.set(0, -30, 0);
+          scratchDummy.scale.set(0.001, 0.001, 0.001);
+        }
+        scratchDummy.updateMatrix();
+        dustMeshRef.current.setMatrixAt(i, scratchDummy.matrix);
+      }
+      dustMeshRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    let matchedStation: StationId | null = null;
+    if (r.inPitLane) {
+      if (Math.abs(r.pitT - PIT_BOX_T) < 0.065) {
+        matchedStation = 'pitstop';
+      }
+    } else {
+      for (let i = 0; i < STATIONS.length; i++) {
+        if (Math.abs(shortestLoopDelta(STATIONS[i].u, r.u)) < 0.026) {
+          matchedStation = STATIONS[i].id;
+          break;
+        }
+      }
+    }
+    if (matchedStation !== r.lastStation) {
+      r.lastStation = matchedStation;
+      onStationChange(matchedStation);
+    }
+
+    const speedRatio = Math.min(1, Math.abs(signedSpeedMeters) / HYPER_MAX_MPS);
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const targetFov = baseFov + speedRatio * 12;
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-5 * dt));
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    const isDockedAtStop =
+      matchedStation !== null &&
+      (r.inPitLane ? pitLaneGoalRef.current !== 'pit_exit' : uTargetRef.current === null) &&
+      Math.abs(signedSpeedMeters) < 1.8 &&
+      !input.forward &&
+      !input.backward;
+
+    scratchRight.crossVectors(scratchTan, UP_VEC).normalize();
+    if (crashPhase === 'crashed') {
+      const trauma = Math.exp(-crashClockRef.current * 3.8);
+      const shakeX = Math.sin(crashClockRef.current * 44) * 0.28 * trauma;
+      const shakeY = Math.cos(crashClockRef.current * 37) * 0.18 * trauma;
+      scratchCamDesired
+        .copy(scratchPos)
+        .addScaledVector(scratchTan, -7.2)
+        .addScaledVector(scratchRight, -1.6 + shakeX);
+      scratchCamDesired.y = scratchPos.y + 2.4 + shakeY;
+
+      scratchLookDesired
+        .copy(scratchPos)
+        .addScaledVector(scratchRight, 2.2)
+        .addScaledVector(scratchTan, 0.8);
+      scratchLookDesired.y = scratchPos.y + 0.65;
+    } else if (victoryActive) {
+      // Smooth slow cinema crane glide framing Ferrari F1-75, P1 Golden Trophy & Confetti at About!
+      const t = Math.min(1, victoryClockRef.current / 4.2);
+      const ease = t * t * (3 - 2 * t);
+      const sideSweep = THREE.MathUtils.lerp(2.4, -2.1, ease);
+      const backDist = THREE.MathUtils.lerp(7.8, 6.2, ease);
+      scratchCamDesired
+        .copy(scratchPos)
+        .addScaledVector(scratchTan, -backDist)
+        .addScaledVector(scratchRight, sideSweep);
+      scratchCamDesired.y = scratchPos.y + THREE.MathUtils.lerp(2.55, 1.95, ease);
+
+      scratchLookDesired
+        .copy(scratchPos)
+        .addScaledVector(scratchTan, 1.4)
+        .addScaledVector(scratchRight, -0.5);
+      scratchLookDesired.y = scratchPos.y + 1.05;
+    } else if (isDockedAtStop && isDesktop) {
+      // Shift look slightly LEFT (-2.6m) so the Ferrari & right 3D Exhibit sit clearly on the RIGHT side
+      // while the native Interactive Left TV Panel docks cleanly on the LEFT half!
+      scratchCamDesired
+        .copy(scratchPos)
+        .addScaledVector(scratchTan, -7.8)
+        .addScaledVector(scratchRight, -1.2);
+      scratchCamDesired.y = scratchPos.y + 2.6;
+
+      scratchLookDesired
+        .copy(scratchPos)
+        .addScaledVector(scratchTan, 3.8)
+        .addScaledVector(scratchRight, -2.5);
+      scratchLookDesired.y = scratchPos.y + 1.3;
+    } else {
+      scratchCamDesired
+        .copy(scratchPos)
+        .addScaledVector(scratchTan, -(8.4 + speedRatio * 1.4))
+        .addScaledVector(scratchRight, 2.1);
+      scratchCamDesired.y = scratchPos.y + 2.85;
+
+      scratchLookDesired.copy(scratchPos).addScaledVector(scratchTanAhead, 9.5);
+      scratchLookDesired.y = scratchPos.y + 0.78;
+    }
+
+    if (!r.camInitialized) {
+      camera.position.copy(scratchCamDesired);
+      scratchCurrentLook.copy(scratchLookDesired);
+      camera.lookAt(scratchCurrentLook);
+      r.camInitialized = true;
+    } else {
+      const camBlend = 1 - Math.exp(-(isDockedAtStop ? 4.2 : 6.0) * dt);
+      camera.position.lerp(scratchCamDesired, camBlend);
+      scratchCurrentLook.lerp(scratchLookDesired, camBlend);
+      camera.lookAt(scratchCurrentLook);
+    }
+
+    if (sunLightRef.current) {
+      sunLightRef.current.position.set(scratchPos.x + 28, scratchPos.y + 34, scratchPos.z - 22);
+      sunLightRef.current.target.position.copy(scratchPos);
+      sunLightRef.current.target.updateMatrixWorld();
+    }
+
+    if (rainMeshRef.current && atmosphere.rainIntensity > 0) {
+      const windX = -3.2 * atmosphere.rainIntensity;
+      for (let i = 0; i < rainCount; i++) {
+        const drop = rainPool[i];
+        drop.y -= drop.speed * dt;
+        drop.x += windX * dt;
+        if (drop.y < -0.5) {
+          drop.y = 15 + (i % 5);
+          drop.x = ((i * 37) % 38) - 19;
+        }
+        scratchDummy.position.set(scratchPos.x + drop.x, scratchPos.y + drop.y, scratchPos.z + drop.z);
+        scratchDummy.rotation.set(0, 0, -0.14);
+        scratchDummy.scale.set(1, atmosphere.rainIntensity, 1);
+        scratchDummy.updateMatrix();
+        rainMeshRef.current.setMatrixAt(i, scratchDummy.matrix);
+      }
+      rainMeshRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    r.telemetryClock += dt;
+    if (r.telemetryClock >= 0.05) {
+      r.telemetryClock = 0;
+      const pct = Math.max(0, Math.min(100, Math.round(r.u * 100)));
+      const kmh = Math.min(190, Math.round(Math.abs(signedSpeedMeters) * 3.6));
+      const nearFork = !r.inPitLane && r.u >= PIT_ENTRY_U - 0.048 && r.u <= PIT_ENTRY_U + 0.004;
+      onTelemetryUpdate(kmh, pct, isDockedAtStop, r.isBrakingNow, r.inPitLane, nearFork);
+    }
+  });
+
+  return (
+    <>
+      <color attach="background" args={[atmosphere.skyColor]} />
+      <fog
+        attach="fog"
+        args={[atmosphere.fogColor, atmosphere.fogNear, atmosphere.fogFar]}
+      />
+
+      {atmosphere.isDaylightUI ? (
+        <>
+          <Sky
+            distance={520}
+            sunPosition={atmosphere.sunPos}
+            turbidity={atmosphere.turbidity}
+            rayleigh={atmosphere.rayleigh}
+            mieCoefficient={atmosphere.mieCoefficient}
+            mieDirectionalG={0.92}
+          />
+          {atmosphere.showSunDisc && (
+            <group position={atmosphere.sunPos}>
+              <mesh>
+                <sphereGeometry args={[7.5, 24, 24]} />
+                <meshBasicMaterial color={atmosphere.sunColor} fog={false} />
+              </mesh>
+              <mesh>
+                <sphereGeometry args={[14.0, 24, 24]} />
+                <meshBasicMaterial color={atmosphere.sunColor} transparent opacity={0.26} fog={false} />
+              </mesh>
+            </group>
+          )}
+        </>
+      ) : (
+        <>
+          {starCount > 0 && atmosphere.showStars && (
+            <Stars
+              radius={190}
+              depth={90}
+              count={Math.max(starCount, 1400)}
+              factor={4.0}
+              saturation={0.25}
+              fade
+              speed={0.25}
+            />
+          )}
+          <group position={atmosphere.sunPos}>
+            <mesh>
+              <sphereGeometry args={[5.2, 24, 24]} />
+              <meshBasicMaterial color="#f0f9ff" fog={false} />
+            </mesh>
+            <mesh>
+              <sphereGeometry args={[9.5, 24, 24]} />
+              <meshBasicMaterial color="#bae6fd" transparent opacity={0.18} fog={false} />
+            </mesh>
+          </group>
+        </>
+      )}
+
+      {/* Stable neutral studio IBL environment */}
+      <Environment resolution={128} frames={1}>
+        <Lightformer
+          form="rect"
+          intensity={1.85}
+          color="#f8fafc"
+          position={[0, 16, 0]}
+          rotation={[Math.PI / 2, 0, 0]}
+          scale={[40, 40, 1]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={1.35}
+          color="#fef3c7"
+          position={[-18, 8, 14]}
+          rotation={[0, Math.PI / 3, 0]}
+          scale={[22, 12, 1]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={1.25}
+          color="#bae6fd"
+          position={[18, 9, -14]}
+          rotation={[0, -Math.PI / 3, 0]}
+          scale={[22, 12, 1]}
+        />
+      </Environment>
+
+      <ambientLight intensity={atmosphere.ambientIntensity} color={atmosphere.ambientColor} />
+      <hemisphereLight
+        args={[atmosphere.hemiSky, atmosphere.hemiGround, atmosphere.hemiIntensity]}
+      />
+      <directionalLight
+        ref={sunLightRef}
+        position={[28, 34, -22]}
+        intensity={atmosphere.sunIntensity}
+        color={atmosphere.sunColor}
+        castShadow={shadowsEnabled}
+        shadow-mapSize-width={shadowResolution}
+        shadow-mapSize-height={shadowResolution}
+        shadow-camera-near={4}
+        shadow-camera-far={120}
+        shadow-camera-left={-38}
+        shadow-camera-right={38}
+        shadow-camera-top={38}
+        shadow-camera-bottom={-38}
+        shadow-bias={-0.0004}
+      />
+
+      <WorldLandmarks
+        curve={curve}
+        pitCurve={pitCurve}
+        isNight={atmosphere.lightsOn}
+        wetRoad={atmosphere.wetRoad}
+        activeStationId={activeStationId}
+        loadSceneryProps={loadSceneryProps}
+      />
+
+      {atmosphere.rainIntensity > 0 && (
+        <instancedMesh ref={rainMeshRef} args={[undefined, undefined, rainCount]}>
+          <boxGeometry args={[0.025, 0.72, 0.025]} />
+          <meshBasicMaterial color="#cbd5e1" transparent opacity={0.48} />
+        </instancedMesh>
+      )}
+
+      <instancedMesh ref={dustMeshRef} args={[undefined, undefined, dustCapacity]}>
+        <icosahedronGeometry args={[0.16, 0]} />
+        <meshStandardMaterial
+          color="#e2e8f0"
+          roughness={0.96}
+          transparent
+          opacity={0.58}
+        />
+      </instancedMesh>
+
+      <F1Car
+        carGroupRef={carGroupRef}
+        bodyChassisRef={bodyChassisRef}
+        flKnuckleRef={flKnuckleRef}
+        frKnuckleRef={frKnuckleRef}
+        wheelSpinRefs={wheelSpinRefs}
+        isBraking={isBraking}
+        isNight={atmosphere.lightsOn}
+      />
+
+      <VictoryCelebration3D
+        active={victoryActive}
+        carPosition={victoryPos}
+        carYaw={victoryYaw}
+      />
+    </>
+  );
+});
+
+const STATION_ICONS: Record<StationId, React.FC<{ className?: string }>> = {
+  about: User,
+  research: BookOpen,
+  education: GraduationCap,
+  experience: Briefcase,
+  projects: Layers,
+  contact: Radio,
+  pitstop: Flag,
+};
+
+interface BootSnapshot {
+  progress: number;
+  loaded: number;
+  total: number;
+  active: boolean;
+  seenActive: boolean;
+  framesRendered: number;
+}
+
+const SceneBootBridge: React.FC<{
+  onSnapshot: (snap: BootSnapshot) => void;
+}> = ({ onSnapshot }) => {
+  const { progress, loaded, total, active } = useProgress();
+  const seenActiveRef = useRef(false);
+  const framesRef = useRef(0);
+  const lastKeyRef = useRef('');
+
+  useFrame(() => {
+    if (framesRef.current < 8) {
+      framesRef.current += 1;
+      if (framesRef.current === 4) {
+        onSnapshot({
+          progress,
+          loaded,
+          total,
+          active,
+          seenActive: seenActiveRef.current,
+          framesRendered: framesRef.current,
+        });
+      }
+    }
+  });
+
+  useEffect(() => {
+    if (active) seenActiveRef.current = true;
+    const key = `${Math.round(progress)}-${loaded}-${total}-${active}-${seenActiveRef.current}-${framesRef.current}`;
+    if (key !== lastKeyRef.current) {
+      lastKeyRef.current = key;
+      onSnapshot({
+        progress,
+        loaded,
+        total,
+        active,
+        seenActive: seenActiveRef.current,
+        framesRendered: framesRef.current,
+      });
+    }
+  }, [progress, loaded, total, active, onSnapshot]);
+
+  return null;
+};
+
+const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
+  isOpen,
+  onSelectProject,
+  isModalOpen = false,
+  onSceneReady,
+  onReplayBoot,
+  onEnterPitStop,
+  pitExitSignal = 0,
+}) => {
+  const profile = useMemo(() => getDeviceProfile(), []);
+  const journeyCurve = useMemo(() => createJourneyCurve(), []);
+  const pitCurve = useMemo(() => createPitLaneCurve(journeyCurve), [journeyCurve]);
+
+  const [activeStationId, setActiveStationId] = useState<StationId | null>('about');
+  const [isExpanded, setIsExpanded] = useState<boolean>(false);
+  const [leftTvMinimized, setLeftTvMinimized] = useState<boolean>(false);
+  const [mobileSheetMinimized, setMobileSheetMinimized] = useState<boolean>(false);
+  const [sectorMenuOpen, setSectorMenuOpen] = useState<boolean>(false);
+  const [indiaTime, setIndiaTime] = useState(() => getIndiaTimeSnapshot());
+  const [indiaWeather, setIndiaWeather] = useState<IndiaWeatherState>(() =>
+    getFallbackIndiaWeather(indiaTime.month, indiaTime.decimalHour)
+  );
+  const [telemetry, setTelemetry] = useState({
+    speedKmh: 0,
+    lapPct: 2,
+    isDocked: true,
+    isBraking: true,
+    inPitLane: false,
+    nearPitFork: false,
+  });
+  const [pitArmedUi, setPitArmedUi] = useState(false);
+  const [victory, setVictory] = useState<{ phase: SubmitSequencePhase; senderName: string }>({
+    phase: 'idle',
+    senderName: '',
+  });
+  const victoryTimerRef = useRef<number | null>(null);
+  const victoryLaunchTimerRef = useRef<number | null>(null);
+  const [resetSignal, setResetSignal] = useState(0);
+
+  const bootTargetRef = useRef<BootSnapshot>({
+    progress: 0,
+    loaded: 0,
+    total: 0,
+    active: false,
+    seenActive: false,
+    framesRendered: 0,
+  });
+  const glReadyRef = useRef(false);
+  const bootCompletedRef = useRef(false);
+
+  const handleSceneBootSnapshot = useCallback((snap: BootSnapshot) => {
+    bootTargetRef.current = snap;
+  }, []);
+
+  const handleReplayBoot = useCallback(() => {
+    onReplayBoot?.();
+  }, [onReplayBoot]);
+
+  useEffect(() => {
+    const mountedAt = performance.now();
+    const tick = window.setInterval(() => {
+      if (bootCompletedRef.current) return;
+      const elapsed = performance.now() - mountedAt;
+      const snap = bootTargetRef.current;
+
+      const assetsDone =
+        (snap.seenActive && !snap.active && snap.loaded >= snap.total) ||
+        (!snap.active && snap.loaded > 0 && snap.progress >= 99) ||
+        (!snap.active && snap.total === 0 && elapsed >= 1400);
+      const gpuDone = glReadyRef.current && snap.framesRendered >= 4;
+      const domDone =
+        typeof document === 'undefined' || document.readyState === 'complete';
+
+      if ((assetsDone && gpuDone && domDone) || elapsed >= 12000) {
+        bootCompletedRef.current = true;
+        window.clearInterval(tick);
+        onSceneReady?.();
+      }
+    }, 80);
+
+    return () => window.clearInterval(tick);
+  }, [onSceneReady]);
+
+  const [isTabVisible, setIsTabVisible] = useState(
+    typeof document !== 'undefined' ? !document.hidden : true
+  );
+  const [isDesktop, setIsDesktop] = useState(
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+
+  useEffect(() => {
+    const onResize = () => setIsDesktop(window.innerWidth >= 768);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setIndiaTime(getIndiaTimeSnapshot()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadWeather = () => {
+      const snap = getIndiaTimeSnapshot();
+      void fetchLiveIndiaWeather(snap.month, snap.decimalHour).then((w) => {
+        if (active) setIndiaWeather(w);
+      });
+    };
+    loadWeather();
+    const id = window.setInterval(loadWeather, 600000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, []);
+
+  const atmosphere = useMemo(
+    () => computeIndiaAtmosphere(indiaTime, indiaWeather),
+    [indiaTime, indiaWeather]
+  );
+  const isNight = !atmosphere.isDaylightUI;
+
+  const inputRef = useRef<RailDriveInput>({ forward: false, backward: false });
+  const uTargetRef = useRef<number | null>(null);
+  const travelDirRef = useRef<1 | -1 | 0>(0);
+  const currentURef = useRef<number>(STATIONS[0].u);
+  const targetSpeedMpsRef = useRef<number>(NORMAL_MAX_MPS);
+  const wheelDeltaRef = useRef<number>(0);
+  const pitLaneGoalRef = useRef<PitLaneGoal>('none');
+
+  const clearVictoryTimers = useCallback(() => {
+    if (victoryLaunchTimerRef.current !== null) {
+      window.clearTimeout(victoryLaunchTimerRef.current);
+      victoryLaunchTimerRef.current = null;
+    }
+    if (victoryTimerRef.current !== null) {
+      window.clearTimeout(victoryTimerRef.current);
+      victoryTimerRef.current = null;
+    }
+  }, []);
+
+  const setInputFlag = useCallback(
+    (key: keyof RailDriveInput, pressed: boolean) => {
+      if (pressed) {
+        clearVictoryTimers();
+        setSectorMenuOpen(false);
+        setVictory((v) => (v.phase !== 'idle' ? { phase: 'idle', senderName: '' } : v));
+      }
+      inputRef.current[key] = pressed;
+    },
+    [clearVictoryTimers]
+  );
+
+  const pendingPitEnterRef = useRef(false);
+  const [pitExitBanner, setPitExitBanner] = useState(false);
+
+  const handleStationChange = useCallback(
+    (stationId: StationId | null) => {
+      setActiveStationId(stationId);
+      if (stationId) {
+        setLeftTvMinimized(false);
+        setMobileSheetMinimized(false);
+        if (stationId === 'pitstop' && pendingPitEnterRef.current) {
+          pendingPitEnterRef.current = false;
+          window.setTimeout(() => {
+            onEnterPitStop?.();
+          }, 240);
+        }
+      } else {
+        setIsExpanded(false);
+      }
+    },
+    [onEnterPitStop]
+  );
+
+  const handleTelemetryUpdate = useCallback(
+    (
+      speedKmh: number,
+      lapPct: number,
+      isDocked: boolean,
+      isActivelyBraking: boolean,
+      inPitLane: boolean,
+      nearPitFork: boolean
+    ) => {
+      setTelemetry((prev) =>
+        prev.speedKmh === speedKmh &&
+        prev.lapPct === lapPct &&
+        prev.isDocked === isDocked &&
+        prev.isBraking === isActivelyBraking &&
+        prev.inPitLane === inPitLane &&
+        prev.nearPitFork === nearPitFork
+          ? prev
+          : { speedKmh, lapPct, isDocked, isBraking: isActivelyBraking, inPitLane, nearPitFork }
+      );
+      if (!nearPitFork && pitLaneGoalRef.current !== 'pit_stop') {
+        setPitArmedUi(false);
+      }
+    },
+    []
+  );
+
+  // Strict F1 circuit rule: max 1 station back (-1); any other jump drives strictly FORWARD around the full circuit.
+  const goToStation = useCallback(
+    (station: StationSpec, forceOverdrive = false, keepVictory = false) => {
+      // If driving toward Main Road station while parked inside side Pit Lane, release through Pit Exit first
+      if (station.id !== 'pitstop') {
+        pitLaneGoalRef.current = telemetry.inPitLane ? 'pit_exit' : 'none';
+        setPitArmedUi(false);
+        pendingPitEnterRef.current = false;
+      }
+      const n = STATIONS.length;
+      const targetIdx = STATIONS.findIndex((s) => s.id === station.id);
+
+      if (activeStationId && activeStationId !== 'pitstop' && targetIdx >= 0) {
+        const currentIdx = STATIONS.findIndex((s) => s.id === activeStationId);
+        const forwardSteps = (targetIdx - currentIdx + n) % n;
+        const backwardSteps = (currentIdx - targetIdx + n) % n;
+
+        if (targetIdx === currentIdx) {
+          travelDirRef.current = 0;
+          targetSpeedMpsRef.current = NORMAL_MAX_MPS;
+        } else if (backwardSteps === 1 && !forceOverdrive) {
+          travelDirRef.current = -1;
+          targetSpeedMpsRef.current = NORMAL_MAX_MPS;
+        } else {
+          travelDirRef.current = 1;
+          targetSpeedMpsRef.current =
+            forceOverdrive || forwardSteps >= 2 ? HYPER_MAX_MPS : NORMAL_MAX_MPS;
+        }
+      } else {
+        const uNow = currentURef.current;
+        const forwardArc = ((station.u - uNow) % 1 + 1) % 1;
+        const backwardArc = ((uNow - station.u) % 1 + 1) % 1;
+        if (!forceOverdrive && backwardArc > 0.005 && backwardArc <= 0.19) {
+          travelDirRef.current = -1;
+          targetSpeedMpsRef.current = NORMAL_MAX_MPS;
+        } else {
+          travelDirRef.current = 1;
+          targetSpeedMpsRef.current =
+            forceOverdrive || forwardArc >= 0.24 ? HYPER_MAX_MPS : NORMAL_MAX_MPS;
+        }
+      }
+
+      if (!keepVictory) {
+        clearVictoryTimers();
+        setVictory((v) => (v.phase !== 'idle' ? { phase: 'idle', senderName: '' } : v));
+      }
+      setSectorMenuOpen(false);
+      setIsExpanded(false);
+      setLeftTvMinimized(false);
+      setMobileSheetMinimized(false);
+      uTargetRef.current = station.u;
+    },
+    [activeStationId, telemetry.inPitLane, clearVictoryTimers]
+  );
+
+  // Trigger Pit Stop: if already parked inside Pit Box on side road, open Classic Website right away;
+  // otherwise drive to PIT_ENTRY_U, peel RIGHT into the C-shaped Pit Lane, park in Pit Box, and open Classic Website.
+  const handleTriggerClassicPitStop = useCallback(() => {
+    if (activeStationId === 'pitstop' && telemetry.isDocked) {
+      pendingPitEnterRef.current = false;
+      onEnterPitStop?.();
+      return;
+    }
+    pendingPitEnterRef.current = true;
+    pitLaneGoalRef.current = 'pit_stop';
+    setPitArmedUi(true);
+    if (!telemetry.inPitLane) {
+      goToStation({ ...PIT_STOP_SPEC, u: PIT_ENTRY_U }, true);
+    }
+  }, [activeStationId, telemetry.isDocked, telemetry.inPitLane, onEnterPitStop, goToStation]);
+
+  // Pit Exit Release: when exiting Classic Website, JourneyScene places the car at Pit Box (t = 0.50)
+  // and immediately launches it out the second half of the C-shaped Pit Lane back onto Main Road toward Contact!
+  useEffect(() => {
+    if (pitExitSignal === 0) return;
+    pendingPitEnterRef.current = false;
+    setPitArmedUi(false);
+    setPitExitBanner(true);
+    const tHide = window.setTimeout(() => {
+      setPitExitBanner(false);
+    }, 2400);
+    return () => {
+      window.clearTimeout(tHide);
+    };
+  }, [pitExitSignal]);
+
+  // Movie-grade 3-stage F1 finish: (1) Submitted confirmation -> (2) Smooth chase drive to About -> (3) P1 Trophy & Confetti Celebration at About!
+  const handleContactVictory = useCallback(
+    (senderName: string) => {
+      clearVictoryTimers();
+      setIsExpanded(false);
+      setSectorMenuOpen(false);
+      setLeftTvMinimized(true);
+      setMobileSheetMinimized(true);
+      setVictory({ phase: 'submitted', senderName });
+
+      // Stage 2: Launch smoothly toward Station 01 (About) after 1.15s confirmation pause
+      victoryLaunchTimerRef.current = window.setTimeout(() => {
+        victoryLaunchTimerRef.current = null;
+        setVictory((v) =>
+          v.phase === 'submitted' ? { phase: 'driving', senderName: v.senderName } : v
+        );
+        goToStation(STATIONS[0], true, true);
+      }, 1150);
+    },
+    [clearVictoryTimers, goToStation]
+  );
+
+  // Failure DNF Sequence: (1) Relay failed alert -> (2) Drive toward About -> (3) Barrier crash right before About -> (4) Restart everything!
+  const handleContactFailure = useCallback(
+    (senderName: string) => {
+      clearVictoryTimers();
+      setIsExpanded(false);
+      setSectorMenuOpen(false);
+      setLeftTvMinimized(true);
+      setMobileSheetMinimized(true);
+      setVictory({ phase: 'failed_tx', senderName });
+
+      victoryLaunchTimerRef.current = window.setTimeout(() => {
+        victoryLaunchTimerRef.current = null;
+        setVictory((v) =>
+          v.phase === 'failed_tx' ? { phase: 'crash_driving', senderName: v.senderName } : v
+        );
+        goToStation(STATIONS[0], true, true);
+      }, 1150);
+    },
+    [clearVictoryTimers, goToStation]
+  );
+
+  const handleTriggerCrash = useCallback(() => {
+    setVictory((v) => {
+      if (v.phase !== 'crash_driving') return v;
+      return { phase: 'crashed', senderName: v.senderName };
+    });
+  }, []);
+
+  // Stage 3: Trigger P1 Golden Trophy, Confetti & slow cinema hero pan ONCE the Ferrari stops at About
+  useEffect(() => {
+    if (
+      victory.phase === 'driving' &&
+      activeStationId === 'about' &&
+      telemetry.isDocked
+    ) {
+      setVictory((v) =>
+        v.phase === 'driving' ? { phase: 'celebrating', senderName: v.senderName } : v
+      );
+      if (victoryTimerRef.current !== null) window.clearTimeout(victoryTimerRef.current);
+      victoryTimerRef.current = window.setTimeout(() => {
+        setVictory({ phase: 'idle', senderName: '' });
+        setLeftTvMinimized(false);
+        setMobileSheetMinimized(false);
+        victoryTimerRef.current = null;
+      }, 4200);
+    }
+  }, [victory.phase, activeStationId, telemetry.isDocked]);
+
+  useEffect(() => clearVictoryTimers, [clearVictoryTimers]);
+
+  const stepStation = useCallback(
+    (delta: number) => {
+      if (activeStationId === 'pitstop') {
+        goToStation(delta > 0 ? STATIONS[STATIONS.length - 1] : STATIONS[STATIONS.length - 2]);
+        return;
+      }
+      let baseIdx = activeStationId
+        ? STATIONS.findIndex((s) => s.id === activeStationId)
+        : -1;
+      if (baseIdx < 0) {
+        const uNow = currentURef.current;
+        let bestDist = Infinity;
+        STATIONS.forEach((s, i) => {
+          const d = Math.abs(shortestLoopDelta(s.u, uNow));
+          if (d < bestDist) {
+            bestDist = d;
+            baseIdx = i;
+          }
+        });
+      }
+      const nextIdx = (baseIdx + delta + STATIONS.length) % STATIONS.length;
+      goToStation(STATIONS[nextIdx]);
+    },
+    [activeStationId, goToStation]
+  );
+
+  const handleReset = useCallback(() => {
+    clearVictoryTimers();
+    setResetSignal((n) => n + 1);
+    setVictory({ phase: 'idle', senderName: '' });
+    setSectorMenuOpen(false);
+    setIsExpanded(false);
+    setLeftTvMinimized(false);
+    setMobileSheetMinimized(false);
+  }, [clearVictoryTimers]);
+
+  // After barrier crash on failed submission, hold red-flag crash briefly (2.8s) then restart everything cleanly
+  useEffect(() => {
+    if (victory.phase !== 'crashed') return;
+    const id = window.setTimeout(() => {
+      handleReset();
+    }, 2800);
+    return () => window.clearTimeout(id);
+  }, [victory.phase, handleReset]);
+
+  const handleWheel = useCallback(
+    (e: React.WheelEvent<HTMLDivElement>) => {
+      if (isModalOpen || isExpanded) return;
+      const target = e.target as HTMLElement;
+      if (target.closest('[data-tv-console]')) return;
+      wheelDeltaRef.current += e.deltaY > 0 ? 0.018 : -0.018;
+    },
+    [isModalOpen, isExpanded]
+  );
+
+  useEffect(() => {
+    const onVis = () => setIsTabVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.body.classList.add('world-open');
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.body.classList.remove('world-open');
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isModalOpen) return;
+      const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
+        if (e.key === 'Escape') (document.activeElement as HTMLElement).blur();
+        return;
+      }
+
+      const k = e.key.toLowerCase();
+      if (e.key === 'Escape') {
+        if (isExpanded) {
+          e.preventDefault();
+          setIsExpanded(false);
+        }
+        return;
+      }
+      if (e.key === 'Enter' && activeStationId && !isExpanded) {
+        e.preventDefault();
+        setIsExpanded(true);
+        return;
+      }
+      if (k === 'r') {
+        e.preventDefault();
+        handleReset();
+        return;
+      }
+      if (e.key >= '1' && e.key <= '6') {
+        const idx = Number(e.key) - 1;
+        if (STATIONS[idx]) {
+          e.preventDefault();
+          goToStation(STATIONS[idx]);
+          return;
+        }
+      }
+      if (e.key === 'ArrowRight' || k === 'd') {
+        e.preventDefault();
+        stepStation(1);
+      } else if (e.key === 'ArrowLeft' || k === 'a') {
+        e.preventDefault();
+        stepStation(-1);
+      } else if (k === 'w' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setIsExpanded(false);
+        inputRef.current.forward = true;
+      } else if (k === 's' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        setIsExpanded(false);
+        inputRef.current.backward = true;
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || e.key === 'ArrowUp') inputRef.current.forward = false;
+      else if (k === 's' || e.key === 'ArrowDown') inputRef.current.backward = false;
+    };
+
+    const clearAll = () => {
+      inputRef.current = { forward: false, backward: false };
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', clearAll);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', clearAll);
+    };
+  }, [isOpen, isModalOpen, isExpanded, activeStationId, handleReset, goToStation, stepStation]);
+
+  const activeStation = useMemo(
+    () => [...STATIONS, PIT_STOP_SPEC].find((s) => s.id === activeStationId) ?? null,
+    [activeStationId]
+  );
+
+  const activeIndex = activeStation
+    ? STATIONS.findIndex((s) => s.id === activeStation.id)
+    : -1;
+
+  const nextStation =
+    activeStationId === 'pitstop'
+      ? STATIONS[STATIONS.length - 1]
+      : activeIndex >= 0
+        ? STATIONS[(activeIndex + 1) % STATIONS.length]
+        : STATIONS[1];
+
+  const shouldRender = isOpen && isTabVisible && !isModalOpen;
+  const shadowsEnabled = profile.tier !== 'low' && profile.networkTier !== 'slow';
+  const shadowResolution = profile.tier === 'high' ? 2048 : 1024;
+  const ActiveIcon = activeStation ? STATION_ICONS[activeStation.id] : null;
+  const baseFov = profile.isTouch ? 50 : 42;
+  const showLeftTvConsole =
+    isDesktop &&
+    activeStation !== null &&
+    telemetry.isDocked &&
+    !isExpanded &&
+    !leftTvMinimized &&
+    victory.phase === 'idle';
+
+  const showMobileStationSheet =
+    !isDesktop &&
+    activeStation !== null &&
+    telemetry.isDocked &&
+    !isExpanded &&
+    !mobileSheetMinimized &&
+    victory.phase === 'idle';
+
+  const pillStyle: React.CSSProperties = {
+    backgroundColor: isNight ? 'rgba(18, 18, 24, 0.94)' : 'rgba(255, 255, 255, 0.96)',
+  };
+  const sheetStyle: React.CSSProperties = {
+    backgroundColor: isNight ? 'rgba(18, 18, 24, 0.97)' : 'rgba(255, 255, 255, 0.98)',
+  };
+
+  const glassPillCls = isNight
+    ? 'text-white border border-white/15 shadow-[0_14px_38px_rgba(0,0,0,0.55)]'
+    : 'text-slate-900 border border-slate-300 shadow-[0_14px_38px_rgba(15,23,42,0.18)]';
+
+  const revealSheetCls = isNight
+    ? 'text-white border border-white/15 shadow-[0_32px_80px_rgba(0,0,0,0.85)]'
+    : 'text-slate-900 border border-slate-300 shadow-[0_32px_80px_rgba(15,23,42,0.22)]';
+
+  const secondaryBtn = isNight
+    ? 'bg-white/15 hover:bg-white/25 text-white border border-white/20'
+    : 'bg-slate-200 hover:bg-slate-300 text-slate-900 border border-slate-300';
+
+  const primaryBtn = isNight
+    ? 'bg-white text-slate-950 hover:bg-neutral-200'
+    : 'bg-slate-900 text-white hover:bg-black';
+
+  const mutedText = isNight ? 'text-neutral-200' : 'text-slate-700';
+  const subtleText = isNight ? 'text-neutral-300' : 'text-slate-600';
+
+  return (
+    <div
+      onWheel={handleWheel}
+      className={`fixed inset-0 h-[100dvh] w-screen z-[90] select-none overflow-hidden transition-colors duration-300 ${
+        isNight ? 'bg-[#040814]' : 'bg-[#7dd3fc]'
+      } ${isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none invisible'}`}
+      role="main"
+      aria-hidden={!isOpen}
+      aria-label="Arth Kadiya 3D F1 Circuit Portfolio"
+    >
+      <Canvas
+        shadows={shadowsEnabled}
+        dpr={profile.dpr}
+        frameloop={shouldRender ? 'always' : 'demand'}
+        onCreated={() => {
+          glReadyRef.current = true;
+        }}
+        camera={{
+          position: [2.35, 2.9, -8.4],
+          fov: baseFov,
+          near: 0.4,
+          far: 580,
+        }}
+        gl={{
+          antialias: profile.tier !== 'low' && profile.networkTier !== 'slow',
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.14,
+          powerPreference: profile.tier === 'low' ? 'low-power' : 'high-performance',
+          stencil: false,
+        }}
+      >
+        <SceneBootBridge onSnapshot={handleSceneBootSnapshot} />
+        <JourneyScene
+          curve={journeyCurve}
+          pitCurve={pitCurve}
+          inputRef={inputRef}
+          uTargetRef={uTargetRef}
+          travelDirRef={travelDirRef}
+          currentURef={currentURef}
+          targetSpeedMpsRef={targetSpeedMpsRef}
+          wheelDeltaRef={wheelDeltaRef}
+          pitLaneGoalRef={pitLaneGoalRef}
+          atmosphere={atmosphere}
+          isBraking={telemetry.isBraking || telemetry.speedKmh < 4 || victory.phase === 'crashed'}
+          victoryActive={victory.phase === 'celebrating'}
+          crashPhase={
+            victory.phase === 'crash_driving'
+              ? 'approaching'
+              : victory.phase === 'crashed'
+                ? 'crashed'
+                : 'none'
+          }
+          onTriggerCrash={handleTriggerCrash}
+          activeStationId={activeStationId}
+          onStationChange={handleStationChange}
+          onTelemetryUpdate={handleTelemetryUpdate}
+          resetSignal={resetSignal}
+          pitExitSignal={pitExitSignal}
+          paused={!shouldRender}
+          dustCapacity={profile.tier === 'low' || profile.networkTier === 'slow' ? 24 : 72}
+          starCount={profile.starCount}
+          shadowResolution={shadowResolution}
+          shadowsEnabled={shadowsEnabled}
+          loadSceneryProps={profile.loadSceneryProps}
+          isDesktop={isDesktop}
+          baseFov={baseFov}
+        />
+      </Canvas>
+
+      {/* TOP FLOATING BAR (Compact single-row mobile + full desktop cockpit) */}
+      <div className="pointer-events-none fixed top-2.5 sm:top-4 left-2.5 sm:left-4 right-2.5 sm:right-4 z-30 flex items-center justify-between gap-1.5 sm:gap-3">
+        <div
+          style={pillStyle}
+          className={`pointer-events-auto flex items-center gap-2 sm:gap-3 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-2xl backdrop-blur-2xl shrink-0 ${glassPillCls}`}
+        >
+          <button
+            type="button"
+            onClick={handleReplayBoot}
+            title="Replay intro loading screen"
+            className="flex items-center gap-1.5 sm:gap-2 transition-transform active:scale-[0.98]"
+          >
+            <span className="w-6 h-5 rounded overflow-hidden border border-white/25 shrink-0 block">
+              <AKBrandEmblem className="w-full h-full" />
+            </span>
+            <span className="hidden sm:inline text-[13px] font-semibold tracking-tight whitespace-nowrap">
+              Arth Kadiya
+            </span>
+          </button>
+          <span className={`h-3.5 w-px shrink-0 ${isNight ? 'bg-white/20' : 'bg-slate-300'}`} />
+          <span className={`text-[11px] sm:text-[12px] font-semibold tabular-nums whitespace-nowrap shrink-0 ${mutedText}`}>
+            {telemetry.speedKmh} km/h
+          </span>
+          {telemetry.speedKmh >= 168 && (
+            <span className="px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[10px] font-bold tracking-wider shrink-0">
+              DRS
+            </span>
+          )}
+          <span className={`hidden sm:inline h-3.5 w-px ${isNight ? 'bg-white/20' : 'bg-slate-300'}`} />
+          <span className={`hidden sm:inline text-[12px] font-medium tabular-nums whitespace-nowrap ${subtleText}`}>
+            Lap {telemetry.lapPct}%
+          </span>
+        </div>
+
+        <nav
+          aria-label="Portfolio circuit stations"
+          style={pillStyle}
+          className={`pointer-events-auto hidden lg:flex items-center gap-1 p-1.5 rounded-2xl backdrop-blur-2xl ${glassPillCls}`}
+        >
+          {STATIONS.map((s) => {
+            const isActive = activeStationId === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => goToStation(s)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-medium transition-all duration-300 active:scale-[0.98] ${
+                  isActive
+                    ? isNight
+                      ? 'bg-white text-slate-950 shadow-sm font-semibold'
+                      : 'bg-slate-900 text-white shadow-sm font-semibold'
+                    : isNight
+                      ? 'text-neutral-200 hover:bg-white/10'
+                      : 'text-slate-800 hover:bg-slate-200/70'
+                }`}
+              >
+                <span
+                  className="w-2 h-2 rounded-full"
+                  style={{ backgroundColor: s.accentHex, opacity: isActive ? 1 : 0.65 }}
+                />
+                {s.shortLabel}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div
+            title={`IST Date & Time: ${atmosphere.istFormatted}`}
+            style={pillStyle}
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl backdrop-blur-2xl text-[11px] sm:text-[12px] font-semibold whitespace-nowrap ${glassPillCls}`}
+          >
+            <Clock className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <span className="tabular-nums">{atmosphere.istFormatted}</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleTriggerClassicPitStop}
+            title="Drive to Pit Stop for Classic Website"
+            aria-label="Enter Pit Stop Classic Website"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl bg-red-600 hover:bg-red-700 text-white border border-red-400/40 text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98]"
+          >
+            <Flag className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden xs:inline sm:inline">Pit</span>
+            <span className="hidden sm:inline">Stop</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleReset}
+            title="Restart lap (R)"
+            aria-label="Restart lap"
+            style={pillStyle}
+            className={`p-2 sm:p-2.5 rounded-2xl backdrop-blur-2xl transition-transform active:scale-[0.98] ${glassPillCls}`}
+          >
+            <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* MOBILE / TABLET OUT-OF-THE-BOX SECTOR TELEMETRY PILL & 2x3 GRID DRAWER (Zero horizontal scrollbar!) */}
+      <div className="pointer-events-none lg:hidden fixed top-[54px] sm:top-[66px] left-2.5 right-2.5 z-40 flex flex-col items-center">
+        <button
+          type="button"
+          onClick={() => setSectorMenuOpen((o) => !o)}
+          style={pillStyle}
+          aria-expanded={sectorMenuOpen}
+          aria-label="Open circuit sector selector"
+          className={`pointer-events-auto flex flex-col gap-1.5 px-3.5 py-1.5 rounded-2xl backdrop-blur-2xl min-w-[205px] max-w-[88vw] transition-transform active:scale-[0.98] ${glassPillCls}`}
+        >
+          <div className="flex items-center justify-between gap-3 w-full">
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: activeStation?.accentHex ?? '#38bdf8' }}
+              />
+              <span className={`text-[10px] font-bold tabular-nums uppercase tracking-wider shrink-0 ${subtleText}`}>
+                {activeStation
+                  ? activeStation.id === 'pitstop'
+                    ? 'PIT LANE'
+                    : `${activeStation.code} / 06`
+                  : telemetry.inPitLane
+                    ? 'PIT 80'
+                    : `${telemetry.lapPct}%`}
+              </span>
+              <span className="text-[12px] font-semibold truncate">
+                {activeStation ? activeStation.shortLabel : telemetry.inPitLane ? 'Pit Side Road' : 'On Circuit'}
+              </span>
+            </div>
+            <ChevronDown
+              className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${mutedText} ${
+                sectorMenuOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </div>
+
+          <div className="grid grid-cols-6 gap-1 w-full">
+            {STATIONS.map((s) => {
+              const isCurrent = activeStationId === s.id;
+              return (
+                <span
+                  key={s.id}
+                  className="h-1 rounded-full transition-all duration-300"
+                  style={{
+                    backgroundColor: isCurrent
+                      ? s.accentHex
+                      : isNight
+                        ? 'rgba(255,255,255,0.22)'
+                        : 'rgba(15,23,42,0.18)',
+                  }}
+                />
+              );
+            })}
+          </div>
+        </button>
+
+        <AnimatePresence>
+          {sectorMenuOpen && (
+            <motion.div
+              key="sector-drawer"
+              initial={{ opacity: 0, y: -8, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              style={sheetStyle}
+              className={`pointer-events-auto mt-2 w-full max-w-sm rounded-2xl p-2 grid grid-cols-2 gap-1.5 backdrop-blur-2xl ${revealSheetCls}`}
+            >
+              {STATIONS.map((s) => {
+                const isActive = activeStationId === s.id;
+                const SectorIcon = STATION_ICONS[s.id];
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => goToStation(s)}
+                    className={`flex items-center gap-2 px-2.5 py-2 rounded-xl text-left transition-transform active:scale-[0.98] ${
+                      isActive
+                        ? primaryBtn
+                        : isNight
+                          ? 'bg-white/5 hover:bg-white/15 text-white border border-white/10'
+                          : 'bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-200'
+                    }`}
+                  >
+                    <SectorIcon className="w-3.5 h-3.5 shrink-0" />
+                    <div className="min-w-0">
+                      <span
+                        className={`block text-[9px] font-bold uppercase tracking-wider leading-none ${
+                          isActive ? 'opacity-75' : subtleText
+                        }`}
+                      >
+                        Station {s.code}
+                      </span>
+                      <span className="block text-[12px] font-semibold truncate mt-0.5">
+                        {s.shortLabel}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* DESKTOP / TABLET INTERACTIVE LEFT-SIDE TV MONITOR PANEL (100% Native Hit-Testing & Scrolling!) */}
+      <AnimatePresence>
+        {showLeftTvConsole && activeStation && (
+          <motion.aside
+            data-tv-console="true"
+            key={`tv-${activeStation.id}`}
+            initial={{ opacity: 0, x: -24, scale: 0.98 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: -20, scale: 0.98 }}
+            transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+            style={sheetStyle}
+            className={`pointer-events-auto fixed left-2.5 lg:left-4 top-[118px] lg:top-20 bottom-6 lg:bottom-6 z-30 w-[350px] lg:w-[420px] xl:w-[440px] max-w-[46vw] rounded-3xl backdrop-blur-2xl flex flex-col overflow-hidden ${revealSheetCls}`}
+          >
+            <div
+              className={`px-4 py-3 flex items-center justify-between gap-2 border-b shrink-0 ${
+                isNight ? 'border-white/15 bg-white/5' : 'border-slate-200 bg-slate-50/90'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                {ActiveIcon && (
+                  <div
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                      isNight ? 'bg-white/10 text-white' : 'bg-slate-200 text-slate-900'
+                    }`}
+                  >
+                    <ActiveIcon className="w-4 h-4" />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: activeStation.accentHex }}
+                    />
+                    <span className={`text-[10px] font-semibold uppercase tracking-wider ${subtleText}`}>
+                      Station {activeStation.code} · {activeStation.shortLabel}
+                    </span>
+                  </div>
+                  <h2 className="text-[14px] font-semibold truncate">{activeStation.title}</h2>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => stepStation(-1)}
+                  aria-label="Previous station"
+                  className={`p-1.5 rounded-xl transition-transform active:scale-95 ${secondaryBtn}`}
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsExpanded(true)}
+                  title="Expand Fullscreen"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-transform active:scale-[0.98] ${primaryBtn}`}
+                >
+                  <Maximize2 className="w-3 h-3" />
+                  <span>Full</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stepStation(1)}
+                  title={`Next: ${nextStation.shortLabel}`}
+                  className={`inline-flex items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-transform active:scale-[0.98] ${secondaryBtn}`}
+                >
+                  <span>Next</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLeftTvMinimized(true)}
+                  aria-label="Minimize side screen"
+                  className={`p-1.5 rounded-xl transition-transform active:scale-95 ${secondaryBtn}`}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4">
+              <StationContentView
+                stationId={activeStation.id}
+                isNight={isNight}
+                compact={true}
+                onSelectProject={onSelectProject}
+                onContactVictory={handleContactVictory}
+                onContactFailure={handleContactFailure}
+                onEnterClassicSite={handleTriggerClassicPitStop}
+              />
+            </div>
+          </motion.aside>
+        )}
+      </AnimatePresence>
+
+      {/* MOBILE COMPACT BOTTOM STATION DRAWER (Keeps Upper 62%+ 3D Car & F1 Circuit Clear!) */}
+      <AnimatePresence>
+        {showMobileStationSheet && activeStation && (
+          <motion.section
+            data-tv-console="true"
+            key={`mobile-sheet-${activeStation.id}`}
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.98 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            style={sheetStyle}
+            className={`pointer-events-auto fixed inset-x-2.5 bottom-[64px] max-h-[34dvh] z-30 rounded-2xl backdrop-blur-2xl flex flex-col overflow-hidden ${revealSheetCls}`}
+          >
+            <div
+              className={`px-3.5 py-2.5 flex items-center justify-between gap-2 border-b shrink-0 ${
+                isNight ? 'border-white/15 bg-white/5' : 'border-slate-200 bg-slate-50/90'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                {ActiveIcon && (
+                  <div
+                    className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
+                      isNight ? 'bg-white/10 text-white' : 'bg-slate-200 text-slate-900'
+                    }`}
+                  >
+                    <ActiveIcon className="w-3.5 h-3.5" />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: activeStation.accentHex }}
+                    />
+                    <span className={`text-[9px] font-bold uppercase tracking-wider ${subtleText}`}>
+                      Station {activeStation.code} · {activeStation.shortLabel}
+                    </span>
+                  </div>
+                  <h2 className="text-[13px] font-semibold truncate">{activeStation.title}</h2>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsExpanded(true)}
+                  aria-label="Open full view"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-transform active:scale-[0.98] ${primaryBtn}`}
+                >
+                  <Maximize2 className="w-3 h-3" />
+                  <span>Full</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileSheetMinimized(true)}
+                  aria-label="Minimize station info"
+                  title="Minimize"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-transform active:scale-[0.98] ${secondaryBtn}`}
+                >
+                  <Minimize2 className="w-3 h-3" />
+                  <span>Min</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3.5 overscroll-contain">
+              <StationContentView
+                stationId={activeStation.id}
+                isNight={isNight}
+                compact={true}
+                onSelectProject={onSelectProject}
+                onContactVictory={handleContactVictory}
+                onContactFailure={handleContactFailure}
+                onEnterClassicSite={handleTriggerClassicPitStop}
+              />
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      {/* 3-STAGE F1 MOVIE SEQUENCE: SUBMIT VICTORY OR DNF CRASH & RESTART */}
+      <AnimatePresence mode="wait">
+        {victory.phase !== 'idle' && (
+          <motion.div
+            key={`victory-${victory.phase}`}
+            initial={{ opacity: 0, y: 20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none fixed bottom-16 sm:bottom-6 left-3 right-3 z-30 flex justify-center"
+          >
+            <div
+              style={sheetStyle}
+              className={`pointer-events-auto flex items-center gap-3 px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl backdrop-blur-2xl max-w-md w-full ${revealSheetCls}`}
+            >
+              <div
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow ${
+                  victory.phase === 'failed_tx' ||
+                  victory.phase === 'crash_driving' ||
+                  victory.phase === 'crashed'
+                    ? 'bg-red-600 text-white'
+                    : victory.phase === 'submitted'
+                      ? 'bg-emerald-500 text-white'
+                      : 'bg-amber-400 text-slate-950'
+                }`}
+              >
+                {victory.phase === 'failed_tx' ||
+                victory.phase === 'crash_driving' ||
+                victory.phase === 'crashed' ? (
+                  <AlertTriangle className="w-5 h-5" />
+                ) : victory.phase === 'submitted' ? (
+                  <CheckCircle2 className="w-5 h-5" />
+                ) : (
+                  <Trophy className="w-5 h-5" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
+                      victory.phase === 'failed_tx' ||
+                      victory.phase === 'crash_driving' ||
+                      victory.phase === 'crashed'
+                        ? 'bg-red-600 text-white'
+                        : victory.phase === 'submitted'
+                          ? 'bg-emerald-500 text-white'
+                          : 'bg-amber-400 text-slate-950'
+                    }`}
+                  >
+                    {victory.phase === 'failed_tx'
+                      ? 'Relay Failed'
+                      : victory.phase === 'crash_driving'
+                        ? 'Telemetry Loss'
+                        : victory.phase === 'crashed'
+                          ? 'Red Flag · Crash'
+                          : victory.phase === 'submitted'
+                            ? 'Submitted'
+                            : victory.phase === 'driving'
+                              ? 'Victory Lap'
+                              : 'P1 Podium'}
+                  </span>
+                  <span className={`text-[10px] font-semibold uppercase tracking-wider ${subtleText}`}>
+                    {victory.phase === 'crashed'
+                      ? 'DNF · Restarting'
+                      : victory.phase === 'failed_tx' || victory.phase === 'crash_driving'
+                        ? 'Incident Alert'
+                        : victory.phase === 'submitted'
+                          ? 'Race Control'
+                          : victory.phase === 'driving'
+                            ? 'Full Circuit Forward'
+                            : 'Checkered Flag'}
+                  </span>
+                </div>
+                <p className="text-[13px] sm:text-[14px] font-semibold truncate mt-0.5">
+                  {victory.phase === 'failed_tx'
+                    ? `Send failed, ${victory.senderName} — Check relay`
+                    : victory.phase === 'crash_driving'
+                      ? 'Unstable return toward About...'
+                      : victory.phase === 'crashed'
+                        ? 'Barrier impact! Restarting circuit...'
+                        : victory.phase === 'submitted'
+                          ? `Message sent, ${victory.senderName}`
+                          : victory.phase === 'driving'
+                            ? 'Driving back to About Station...'
+                            : `Celebration at About, ${victory.senderName}`}
+                </p>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* BOTTOM MINIMIZED ARRIVAL CHIP + MANUAL FORK CHOOSER + MOBILE TOUCH DRIVE CONTROLS */}
+      <div className="pointer-events-none fixed bottom-2.5 sm:bottom-4 left-2.5 sm:left-4 right-2.5 sm:right-4 pb-[env(safe-area-inset-bottom)] z-30 flex flex-col items-center gap-2">
+        {/* Manual Junction Fork Choice when approaching Right-Side C-Shaped Pit Entry */}
+        <AnimatePresence>
+          {telemetry.nearPitFork && victory.phase === 'idle' && (
+            <motion.div
+              key="pit-fork-prompt"
+              initial={{ opacity: 0, y: 12, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.96 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              style={pillStyle}
+              className={`pointer-events-auto px-3 py-2 rounded-2xl backdrop-blur-2xl flex flex-wrap items-center justify-center gap-2 ${glassPillCls}`}
+            >
+              <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 ${subtleText}`}>
+                Pit Junction
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  pitLaneGoalRef.current = 'none';
+                  setPitArmedUi(false);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-transform active:scale-95 ${
+                  !pitArmedUi ? primaryBtn : secondaryBtn
+                }`}
+              >
+                ↑ Straight · Main Road
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  pitLaneGoalRef.current = 'pit_stop';
+                  setPitArmedUi(true);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-transform active:scale-95 ${
+                  pitArmedUi
+                    ? 'bg-red-600 text-white border border-red-400'
+                    : secondaryBtn
+                }`}
+              >
+                ↱ Take Pit Stop Road
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Pit Lane Active Rejoin Strip */}
+        <AnimatePresence>
+          {telemetry.inPitLane && !telemetry.isDocked && victory.phase === 'idle' && (
+            <motion.div
+              key="pit-lane-strip"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 10 }}
+              style={pillStyle}
+              className={`pointer-events-auto px-3.5 py-1.5 rounded-2xl backdrop-blur-2xl flex items-center gap-3 ${glassPillCls}`}
+            >
+              <span className="text-[11px] font-mono font-semibold text-red-500">
+                PIT LANE · 80 KM/H LIMIT
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  pitLaneGoalRef.current = 'pit_exit';
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold ${primaryBtn}`}
+              >
+                Exit to Contact →
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {activeStation &&
+            !isExpanded &&
+            victory.phase === 'idle' &&
+            ((isDesktop && !showLeftTvConsole) || (!isDesktop && mobileSheetMinimized && telemetry.isDocked)) && (
+              <motion.div
+                key={`banner-${activeStation.id}`}
+                initial={{ opacity: 0, y: 16, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 12, scale: 0.97 }}
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                onClick={() =>
+                  isDesktop ? setLeftTvMinimized(false) : setMobileSheetMinimized(false)
+                }
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (isDesktop) setLeftTvMinimized(false);
+                    else setMobileSheetMinimized(false);
+                  }
+                }}
+                style={pillStyle}
+                className={`pointer-events-auto w-full max-w-md px-3.5 py-2 rounded-2xl backdrop-blur-2xl cursor-pointer flex items-center justify-between gap-2.5 transition-transform hover:scale-[1.005] ${glassPillCls}`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {ActiveIcon && (
+                    <div
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                        isNight ? 'bg-white/10 text-white' : 'bg-slate-200/80 text-slate-900'
+                      }`}
+                    >
+                      <ActiveIcon className="w-3.5 h-3.5" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <span className={`block text-[9px] font-bold uppercase tracking-wider ${subtleText}`}>
+                      Station {activeStation.code} · {activeStation.shortLabel}
+                    </span>
+                    <p className="text-[12px] font-semibold truncate">{activeStation.title}</p>
+                  </div>
+                </div>
+
+                <span
+                  className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold ${primaryBtn}`}
+                >
+                  Open
+                </span>
+              </motion.div>
+            )}
+        </AnimatePresence>
+
+        <div className={`${profile.isTouch ? 'flex' : 'flex lg:hidden'} pointer-events-auto w-full max-w-md items-center justify-between gap-1.5`}>
+          <button
+            type="button"
+            onClick={() => stepStation(-1)}
+            aria-label="Previous station"
+            style={pillStyle}
+            className={`h-11 w-11 rounded-2xl backdrop-blur-xl flex items-center justify-center shrink-0 transition-transform active:scale-[0.96] ${glassPillCls}`}
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => stepStation(1)}
+            aria-label={`Drive to ${nextStation.shortLabel}`}
+            className={`flex-1 h-11 px-3.5 rounded-2xl text-[12px] sm:text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 shadow-lg transition-transform active:scale-[0.98] ${primaryBtn}`}
+          >
+            <span className="truncate">
+              {telemetry.isDocked
+                ? `Drive to ${nextStation.shortLabel}`
+                : telemetry.speedKmh > 6
+                  ? `Driving · Next: ${nextStation.shortLabel}`
+                  : `Drive to ${nextStation.shortLabel}`}
+            </span>
+            <ChevronRight className="w-4 h-4 shrink-0" />
+          </button>
+
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              aria-label="Brake or Reverse"
+              title="Hold to brake or reverse"
+              onPointerDown={() => setInputFlag('backward', true)}
+              onPointerUp={() => setInputFlag('backward', false)}
+              onPointerLeave={() => setInputFlag('backward', false)}
+              onPointerCancel={() => setInputFlag('backward', false)}
+              style={pillStyle}
+              className={`h-11 w-10 rounded-2xl backdrop-blur-xl touch-none flex items-center justify-center transition-transform active:scale-[0.95] ${glassPillCls}`}
+            >
+              <Rewind className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Hold for Manual Gas"
+              title="Hold to accelerate manually"
+              onPointerDown={() => setInputFlag('forward', true)}
+              onPointerUp={() => setInputFlag('forward', false)}
+              onPointerLeave={() => setInputFlag('forward', false)}
+              onPointerCancel={() => setInputFlag('forward', false)}
+              style={pillStyle}
+              className={`h-11 w-10 rounded-2xl backdrop-blur-xl touch-none flex items-center justify-center transition-transform active:scale-[0.95] ${glassPillCls}`}
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* FULL-SCREEN APPLE KEYNOTE STATION REVEAL OVERLAY */}
+      <AnimatePresence>
+        {activeStation && isExpanded && (
+          <motion.div
+            key={`reveal-${activeStation.id}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.24 }}
+            onClick={() => setIsExpanded(false)}
+            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6 md:p-10"
+          >
+            <motion.section
+              initial={{ opacity: 0, y: 24, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 20, scale: 0.96 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              style={sheetStyle}
+              className={`w-full max-w-4xl max-h-[86dvh] overflow-y-auto rounded-2xl sm:rounded-3xl p-4 sm:p-8 backdrop-blur-2xl ${revealSheetCls}`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-6 border-b border-current/15">
+                <div className="flex items-center gap-3">
+                  {ActiveIcon && (
+                    <div
+                      className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                        isNight ? 'bg-white/10 text-white' : 'bg-slate-200 text-slate-900'
+                      }`}
+                    >
+                      <ActiveIcon className="w-5 h-5" />
+                    </div>
+                  )}
+                  <div>
+                    <p className={`text-[11px] font-semibold uppercase tracking-wider ${subtleText}`}>
+                      Station {activeStation.code} · {activeStation.shortLabel}
+                    </p>
+                    <h2 className="text-xl sm:text-2xl font-semibold leading-tight">
+                      {activeStation.title}
+                    </h2>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => stepStation(-1)}
+                    aria-label="Previous station"
+                    className={`inline-flex items-center gap-1 px-3 py-2 rounded-xl text-[12px] font-semibold transition-transform active:scale-[0.98] ${secondaryBtn}`}
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span className="hidden sm:inline">Previous</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepStation(1)}
+                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-semibold transition-transform active:scale-[0.98] ${primaryBtn}`}
+                  >
+                    <span>Drive to {nextStation.shortLabel}</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsExpanded(false)}
+                    aria-label="Return to 3D circuit"
+                    className={`p-2 rounded-xl transition-transform active:scale-95 ${secondaryBtn}`}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <StationContentView
+                stationId={activeStation.id}
+                isNight={isNight}
+                compact={false}
+                onSelectProject={onSelectProject}
+                onContactVictory={handleContactVictory}
+                onContactFailure={handleContactFailure}
+                onEnterClassicSite={handleTriggerClassicPitStop}
+              />
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* PIT EXIT GREEN LIGHT RELEASE BANNER */}
+      <AnimatePresence>
+        {pitExitBanner && (
+          <motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.96 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none fixed bottom-20 left-3 right-3 z-40 flex justify-center"
+          >
+            <div
+              style={pillStyle}
+              className={`px-4 py-2.5 rounded-2xl flex items-center gap-2.5 ${glassPillCls}`}
+            >
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
+              <span className="text-[12px] font-semibold tracking-wide">
+                Green Light · Launching from Pit Stop
+              </span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
+export default MedTechRoverWorld;

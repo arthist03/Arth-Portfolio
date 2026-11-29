@@ -9,6 +9,7 @@ import {
   Moon,
   ExternalLink,
   X,
+  Gamepad2,
 } from 'lucide-react';
 import { PROJECTS, ProjectItem } from '../data/projects';
 import { useTheme } from './ThemeContext';
@@ -18,6 +19,7 @@ interface CommandPaletteProps {
   onClose: () => void;
   onSelectProject: (project: ProjectItem) => void;
   onNavigate: (sectionId: string) => void;
+  onOpenWorld?: () => void;
 }
 
 interface CommandEntry {
@@ -26,7 +28,7 @@ interface CommandEntry {
   group: string;
   keywords: string;
   action: () => void;
-  icon: 'nav' | 'copy' | 'theme' | 'link' | 'project';
+  icon: 'nav' | 'copy' | 'theme' | 'link' | 'project' | 'world';
 }
 
 const CommandPalette: React.FC<CommandPaletteProps> = ({
@@ -34,6 +36,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
   onClose,
   onSelectProject,
   onNavigate,
+  onOpenWorld,
 }) => {
   const { theme, toggleTheme } = useTheme();
   const [query, setQuery] = useState('');
@@ -49,6 +52,21 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const entries: CommandEntry[] = useMemo(() => {
     const base: CommandEntry[] = [
+      ...(onOpenWorld
+        ? [
+            {
+              id: 'action-world',
+              label: 'Launch 3D MedTech Rover World',
+              group: 'Interactive',
+              keywords: '3d world drive rover explore bruno interactive',
+              icon: 'world' as const,
+              action: () => {
+                onClose();
+                onOpenWorld();
+              },
+            },
+          ]
+        : []),
       {
         id: 'nav-about',
         label: 'Jump to Overview & Bio',
@@ -175,7 +193,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
     }));
 
     return [...base, ...projectEntries];
-  }, [theme, copied, toggleTheme, onNavigate, onClose, onSelectProject]);
+  }, [theme, copied, toggleTheme, onNavigate, onClose, onSelectProject, onOpenWorld]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -301,6 +319,8 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
                           )
                         ) : item.icon === 'link' ? (
                           <ExternalLink className="w-4 h-4" />
+                        ) : item.icon === 'world' ? (
+                          <Gamepad2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                         ) : (
                           <ArrowRight className="w-4 h-4" />
                         )}

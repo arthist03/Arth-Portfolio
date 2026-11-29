@@ -1,11 +1,14 @@
 /**
- * O(1) runtime hardware capability classification.
- * Ensures smooth rendering across 2 GB RAM phones, legacy PCs, and modern workstations.
+ * O(1) runtime hardware and network capability classification.
+ * Adapts quality smoothly across 2G/3G/4G/5G connections, budget phones, tablets, and desktops.
  */
 export type PerformanceTier = 'low' | 'mid' | 'high';
+export type NetworkTier = 'slow' | 'medium' | 'fast';
 
 export interface DeviceProfile {
   tier: PerformanceTier;
+  networkTier: NetworkTier;
+  loadSceneryProps: boolean;
   reducedMotion: boolean;
   isTouch: boolean;
   webglSupported: boolean;
@@ -36,6 +39,8 @@ export function getDeviceProfile(): DeviceProfile {
   if (typeof window === 'undefined') {
     return {
       tier: 'mid',
+      networkTier: 'fast',
+      loadSceneryProps: true,
       reducedMotion: false,
       isTouch: false,
       webglSupported: true,
@@ -46,9 +51,22 @@ export function getDeviceProfile(): DeviceProfile {
     };
   }
 
-  const nav = navigator as Navigator & { deviceMemory?: number };
+  const nav = navigator as Navigator & {
+    deviceMemory?: number;
+    connection?: { effectiveType?: string; saveData?: boolean };
+  };
   const memoryGb = typeof nav.deviceMemory === 'number' ? nav.deviceMemory : 4;
   const cores = typeof nav.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : 4;
+  const effectiveType = nav.connection?.effectiveType ?? '4g';
+  const saveData = Boolean(nav.connection?.saveData);
+
+  const networkTier: NetworkTier =
+    saveData || effectiveType === 'slow-2g' || effectiveType === '2g'
+      ? 'slow'
+      : effectiveType === '3g'
+        ? 'medium'
+        : 'fast';
+
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const isTouch =
     window.matchMedia?.('(pointer: coarse)').matches ||
@@ -58,18 +76,27 @@ export function getDeviceProfile(): DeviceProfile {
   let tier: PerformanceTier = 'high';
   if (!webglSupported || reducedMotion || memoryGb <= 2 || cores <= 2) {
     tier = 'low';
-  } else if (memoryGb <= 4 || cores <= 4 || isTouch) {
+  } else if (memoryGb <= 4 || cores <= 4 || isTouch || networkTier !== 'fast') {
     tier = 'mid';
   }
 
+  const dpr: [number, number] =
+    tier === 'low' || networkTier === 'slow'
+      ? [1, 1.05]
+      : tier === 'mid' || isTouch || networkTier === 'medium'
+        ? [1, 1.35]
+        : [1, 1.85];
+
   cachedProfile = {
     tier,
+    networkTier,
+    loadSceneryProps: networkTier !== 'slow' && !reducedMotion,
     reducedMotion,
     isTouch,
     webglSupported,
-    dpr: tier === 'low' ? [1, 1] : tier === 'mid' ? [1, 1.5] : [1, 2],
+    dpr,
     targetFps: tier === 'low' ? 30 : 60,
-    starCount: tier === 'low' ? 0 : tier === 'mid' ? 280 : 700,
+    starCount: tier === 'low' || networkTier === 'slow' ? 0 : networkTier === 'medium' ? 180 : tier === 'mid' ? 280 : 700,
     // On 2 GB phones / legacy hardware, defer WebGL allocation until user taps "Launch 3D CAD"
     autoMount3D: tier !== 'low',
   };

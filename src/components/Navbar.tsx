@@ -1,14 +1,20 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Moon, Sun, Menu, X, Search } from 'lucide-react';
+import { Moon, Sun, Menu, X, Search, Compass } from 'lucide-react';
 import { useTheme } from './ThemeContext';
 import AKimage from '/Icon/AK.jpg';
 
 interface NavbarProps {
   onOpenCommandPalette: () => void;
+  onOpenWorld?: () => void;
+  worldLabel?: string;
 }
 
-const Navbar: React.FC<NavbarProps> = ({ onOpenCommandPalette }) => {
+const Navbar: React.FC<NavbarProps> = ({
+  onOpenCommandPalette,
+  onOpenWorld,
+  worldLabel = '3D World',
+}) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
@@ -74,6 +80,17 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenCommandPalette }) => {
               </button>
             ))}
 
+            {onOpenWorld && (
+              <button
+                type="button"
+                onClick={onOpenWorld}
+                className="ml-1 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border-2 border-slate-900 dark:border-white bg-red-600 text-white text-[11px] font-mono-code font-bold uppercase shadow-[2px_2px_0px_0px_#0f172a] hover:bg-red-700 transition-transform active:scale-[0.98]"
+              >
+                <Compass className="w-3.5 h-3.5" />
+                <span>{worldLabel}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onOpenCommandPalette}
@@ -96,6 +113,17 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenCommandPalette }) => {
 
           {/* Mobile Controls */}
           <div className="md:hidden flex items-center gap-1.5">
+            {onOpenWorld && (
+              <button
+                type="button"
+                onClick={onOpenWorld}
+                aria-label="Drive 3D World"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-amber-300 dark:bg-amber-400 text-slate-900 border-2 border-slate-900 dark:border-white text-[10px] font-mono-code font-bold uppercase active:scale-95 transition-transform"
+              >
+                <Compass className="w-3.5 h-3.5" />
+                <span>3D</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenCommandPalette}
@@ -143,6 +171,19 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenCommandPalette }) => {
               className="fixed top-20 left-1/2 z-50 w-[94%] max-w-sm rounded-xl bg-white dark:bg-[#1f1f1f] border-[3px] border-slate-900 dark:border-neutral-300 shadow-[6px_6px_0px_0px_#0f172a] dark:shadow-[6px_6px_0px_0px_#000000] p-3 md:hidden"
             >
               <div className="flex flex-col space-y-1">
+                {onOpenWorld && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      onOpenWorld();
+                    }}
+                    className="w-full flex items-center justify-between px-4 py-3 bg-amber-200 dark:bg-amber-400 text-slate-900 rounded-lg font-mono-code font-bold text-xs uppercase tracking-wider border-2 border-slate-900 active:scale-[0.98]"
+                  >
+                    <span>Drive 3D MedTech World</span>
+                    <Compass className="w-4 h-4" />
+                  </button>
+                )}
                 {navItems.map((item) => (
                   <button
                     key={item}

@@ -37,11 +37,25 @@ body.dark {
   body *:not(nav *) {
     cursor: none !important;
   }
-  nav, nav * {
+  body.world-open,
+  body.world-open * {
     cursor: auto !important;
   }
-  nav a, nav button {
+  body.world-open input,
+  body.world-open textarea {
+    cursor: text !important;
+    user-select: text !important;
+    -webkit-user-select: text !important;
+  }
+  body.world-open a,
+  body.world-open button,
+  body.world-open [role='button'],
+  nav a,
+  nav button {
     cursor: pointer !important;
+  }
+  nav, nav * {
+    cursor: auto !important;
   }
 }
 
@@ -145,4 +159,80 @@ body.dark {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Pure GPU-composited AK loading choreography (runs cleanly off main JS thread) */
+@keyframes ak-enter-slam {
+  0% {
+    opacity: 0;
+    transform: translate3d(-46vw, 0, 0) scale3d(0.56, 0.56, 1) rotateY(-195deg);
+  }
+  46% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(0.95, 0.95, 1) rotateY(-40deg);
+  }
+  76% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1.28, 1.28, 1) rotateY(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1) rotateY(0deg);
+  }
+}
+
+@keyframes ak-hold-flip {
+  0% {
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1) rotateY(0deg);
+  }
+  45% {
+    transform: translate3d(0, 0, 0) scale3d(1.06, 1.06, 1) rotateY(180deg);
+  }
+  88%, 100% {
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1) rotateY(360deg);
+  }
+}
+
+@keyframes ak-exit-right {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1) rotateY(0deg);
+  }
+  32% {
+    opacity: 1;
+    transform: translate3d(-2vw, 0, 0) scale3d(0.75, 0.75, 1) rotateY(180deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(54vw, 0, 0) scale3d(0.65, 0.65, 1) rotateY(360deg);
+  }
+}
+
+@keyframes ak-curtain-fade {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.ak-anim-enter {
+  will-change: transform, opacity;
+  animation: ak-enter-slam 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ak-anim-hold {
+  will-change: transform;
+  animation: ak-hold-flip 1.35s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.ak-anim-exit {
+  will-change: transform, opacity;
+  animation: ak-exit-right 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ak-curtain-exit {
+  will-change: opacity;
+  animation: ak-curtain-fade 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.24s forwards;
 }

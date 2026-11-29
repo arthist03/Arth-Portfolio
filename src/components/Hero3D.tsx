@@ -203,7 +203,7 @@ const Hero3D: React.FC = () => {
             </Canvas>
           </Suspense>
 
-          <div className="absolute bottom-3.5 right-4 z-20 pointer-events-none hidden sm:block">
+          <div className="absolute top-12 right-3.5 z-20 pointer-events-none hidden sm:block">
             <span className="px-2 py-0.5 rounded border border-slate-300 dark:border-neutral-700 bg-white/80 dark:bg-[#181818]/80 text-[9px] font-mono-code font-bold uppercase text-slate-600 dark:text-neutral-400">
               magfy.stl • Optical CAD
             </span>
