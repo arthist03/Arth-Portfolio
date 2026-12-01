@@ -2200,20 +2200,23 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
               DRS
             </span>
           )}
-          <span className={`h-3.5 w-px shrink-0 ${isNight ? 'bg-white/20' : 'bg-slate-300'}`} />
-          <CircuitMinimap
-            curve={journeyCurve}
-            pitCurve={pitCurve}
-            lapPct={telemetry.lapPct}
-            inPitLane={telemetry.inPitLane}
-            carU={telemetry.carU}
-            carPitT={telemetry.carPitT}
-            activeStationId={activeStationId}
-            isNight={isNight}
-            surfaceStyle={sheetStyle}
-            onSelectStation={(station) => goToStation(station)}
-            onSelectPitStop={handleTriggerClassicPitStop}
-          />
+          <div className="hidden sm:flex items-center gap-2.5 shrink-0">
+            <span className={`h-3.5 w-px shrink-0 ${isNight ? 'bg-white/20' : 'bg-slate-300'}`} />
+            <CircuitMinimap
+              curve={journeyCurve}
+              pitCurve={pitCurve}
+              lapPct={telemetry.lapPct}
+              inPitLane={telemetry.inPitLane}
+              carU={telemetry.carU}
+              carPitT={telemetry.carPitT}
+              activeStationId={activeStationId}
+              isNight={isNight}
+              surfaceStyle={sheetStyle}
+              svgClassName="w-[86px] h-[26px]"
+              onSelectStation={(station) => goToStation(station)}
+              onSelectPitStop={handleTriggerClassicPitStop}
+            />
+          </div>
         </div>
 
         <nav
@@ -2270,7 +2273,10 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
               ) : (
                 <DayPhaseIcon phase={atmosphere.phase} />
               )}
-              <span className="tabular-nums">{atmosphere.istFormatted}</span>
+              <span className="sm:hidden tabular-nums">
+                {atmosphere.istFormatted.split(' · ')[1] ?? atmosphere.istFormatted}
+              </span>
+              <span className="hidden sm:inline tabular-nums">{atmosphere.istFormatted}</span>
               <span className={`hidden md:inline font-medium ${subtleText}`}>
                 · {atmosphere.phase === 'Morning' ? 'Day' : atmosphere.phase}
               </span>
@@ -2389,10 +2395,10 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
             onClick={handleTriggerClassicPitStop}
             title="Drive to Pit Stop for Classic Website"
             aria-label="Enter Pit Stop Classic Website"
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl bg-red-600 hover:bg-red-700 text-white border border-red-400/40 text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98]"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl bg-red-600 hover:bg-red-700 text-white border border-red-400/40 text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98]"
           >
             <Flag className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden xs:inline sm:inline">Pit</span>
+            <span>Pit</span>
             <span className="hidden sm:inline">Stop</span>
           </button>
 
@@ -2410,62 +2416,84 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         </div>
       </div>
 
-      {/* MOBILE / TABLET OUT-OF-THE-BOX SECTOR TELEMETRY PILL & 2x3 GRID DRAWER (Zero horizontal scrollbar!) */}
-      <div className="pointer-events-none lg:hidden fixed top-[54px] sm:top-[66px] left-2.5 right-2.5 z-40 flex flex-col items-center">
-        <button
-          type="button"
-          data-tour="sector-pill"
-          onClick={() => setSectorMenuOpen((o) => !o)}
-          style={pillStyle}
-          aria-expanded={sectorMenuOpen}
-          aria-label="Open circuit sector selector"
-          className={`pointer-events-auto flex flex-col gap-1.5 px-3.5 py-1.5 rounded-2xl backdrop-blur-2xl min-w-[205px] max-w-[88vw] transition-transform active:scale-[0.98] ${glassPillCls}`}
-        >
-          <div className="flex items-center justify-between gap-3 w-full">
-            <div className="flex items-center gap-2 min-w-0">
-              <span
-                className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: activeStation?.accentHex ?? '#38bdf8' }}
-              />
-              <span className={`text-[10px] font-bold tabular-nums uppercase tracking-wider shrink-0 ${subtleText}`}>
-                {activeStation
-                  ? activeStation.id === 'pitstop'
-                    ? 'PIT LANE'
-                    : `${activeStation.code} / 06`
-                  : telemetry.inPitLane
-                    ? 'PIT 80'
-                    : `${telemetry.lapPct}%`}
-              </span>
-              <span className="text-[12px] font-semibold truncate">
-                {activeStation ? activeStation.shortLabel : telemetry.inPitLane ? 'Pit Side Road' : 'On Circuit'}
-              </span>
-            </div>
-            <ChevronDown
-              className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${mutedText} ${
-                sectorMenuOpen ? 'rotate-180' : ''
-              }`}
+      {/* MOBILE / TABLET OUT-OF-THE-BOX MINIMAP + SECTOR TELEMETRY STRIP & 2x3 GRID DRAWER */}
+      <div className="pointer-events-none lg:hidden fixed top-[52px] sm:top-[66px] left-2.5 right-2.5 z-40 flex flex-col items-center">
+        <div className="flex items-center justify-center gap-2 w-full max-w-md">
+          <div
+            style={pillStyle}
+            className={`pointer-events-auto sm:hidden flex items-center px-1.5 py-1.5 rounded-2xl backdrop-blur-2xl shrink-0 ${glassPillCls}`}
+          >
+            <CircuitMinimap
+              curve={journeyCurve}
+              pitCurve={pitCurve}
+              lapPct={telemetry.lapPct}
+              inPitLane={telemetry.inPitLane}
+              carU={telemetry.carU}
+              carPitT={telemetry.carPitT}
+              activeStationId={activeStationId}
+              isNight={isNight}
+              surfaceStyle={sheetStyle}
+              svgClassName="w-[74px] h-[24px]"
+              onSelectStation={(station) => goToStation(station)}
+              onSelectPitStop={handleTriggerClassicPitStop}
             />
           </div>
 
-          <div className="grid grid-cols-6 gap-1 w-full">
-            {STATIONS.map((s) => {
-              const isCurrent = activeStationId === s.id;
-              return (
+          <button
+            type="button"
+            data-tour="sector-pill"
+            onClick={() => setSectorMenuOpen((o) => !o)}
+            style={pillStyle}
+            aria-expanded={sectorMenuOpen}
+            aria-label="Open circuit sector selector"
+            className={`pointer-events-auto flex flex-col gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-2xl backdrop-blur-2xl flex-1 sm:flex-initial min-w-0 sm:min-w-[220px] max-w-full transition-transform active:scale-[0.98] ${glassPillCls}`}
+          >
+            <div className="flex items-center justify-between gap-2 sm:gap-3 w-full">
+              <div className="flex items-center gap-2 min-w-0">
                 <span
-                  key={s.id}
-                  className="h-1 rounded-full transition-all duration-300"
-                  style={{
-                    backgroundColor: isCurrent
-                      ? s.accentHex
-                      : isNight
-                        ? 'rgba(255,255,255,0.22)'
-                        : 'rgba(15,23,42,0.18)',
-                  }}
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: activeStation?.accentHex ?? '#38bdf8' }}
                 />
-              );
-            })}
-          </div>
-        </button>
+                <span className={`text-[10px] font-bold tabular-nums uppercase tracking-wider shrink-0 ${subtleText}`}>
+                  {activeStation
+                    ? activeStation.id === 'pitstop'
+                      ? 'PIT'
+                      : `${activeStation.code}/06`
+                    : telemetry.inPitLane
+                      ? 'PIT 80'
+                      : `${telemetry.lapPct}%`}
+                </span>
+                <span className="text-[12px] font-semibold truncate">
+                  {activeStation ? activeStation.shortLabel : telemetry.inPitLane ? 'Pit Side Road' : 'On Circuit'}
+                </span>
+              </div>
+              <ChevronDown
+                className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${mutedText} ${
+                  sectorMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </div>
+
+            <div className="grid grid-cols-6 gap-1 w-full">
+              {STATIONS.map((s) => {
+                const isCurrent = activeStationId === s.id;
+                return (
+                  <span
+                    key={s.id}
+                    className="h-1 rounded-full transition-all duration-300"
+                    style={{
+                      backgroundColor: isCurrent
+                        ? s.accentHex
+                        : isNight
+                          ? 'rgba(255,255,255,0.22)'
+                          : 'rgba(15,23,42,0.18)',
+                    }}
+                  />
+                );
+              })}
+            </div>
+          </button>
+        </div>
 
         <AnimatePresence>
           {sectorMenuOpen && (

@@ -20,6 +20,7 @@ export interface CircuitMinimapProps {
   activeStationId: StationSpec['id'] | null;
   isNight: boolean;
   surfaceStyle: React.CSSProperties;
+  svgClassName?: string;
   onSelectStation: (station: StationSpec) => void;
   onSelectPitStop: () => void;
 }
@@ -151,6 +152,7 @@ export const CircuitMinimap: React.FC<CircuitMinimapProps> = ({
   activeStationId,
   isNight,
   surfaceStyle,
+  svgClassName = 'w-[78px] h-[24px] sm:w-[86px] sm:h-[26px]',
   onSelectStation,
   onSelectPitStop,
 }) => {
@@ -203,7 +205,7 @@ export const CircuitMinimap: React.FC<CircuitMinimapProps> = ({
       >
         <svg
           viewBox={`0 0 ${map.viewBoxW} ${map.viewBoxH}`}
-          className="w-[48px] h-[18px] sm:w-[86px] sm:h-[26px] shrink-0 overflow-visible"
+          className={`${svgClassName} shrink-0 overflow-visible`}
           aria-hidden="true"
         >
           <path
@@ -268,7 +270,7 @@ export const CircuitMinimap: React.FC<CircuitMinimapProps> = ({
             exit={{ opacity: 0, y: -6, scale: 0.97 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             style={surfaceStyle}
-            className={`absolute left-0 top-full mt-2.5 w-[285px] sm:w-[330px] p-3 rounded-2xl backdrop-blur-2xl shadow-2xl border z-50 ${
+            className={`absolute left-0 top-full mt-2.5 w-[285px] sm:w-[330px] max-w-[calc(100vw-20px)] p-3 rounded-2xl backdrop-blur-2xl shadow-2xl border z-50 ${
               isNight
                 ? 'border-white/15 text-neutral-100'
                 : 'border-slate-200 text-slate-900'
