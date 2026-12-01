@@ -1114,19 +1114,19 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
         .addScaledVector(scratchRight, -0.5);
       scratchLookDesired.y = scratchPos.y + 1.05;
     } else if (isDockedAtStop && isDesktop) {
-      // Shift look slightly LEFT (-2.6m) so the Ferrari & right 3D Exhibit sit clearly on the RIGHT side
-      // while the native Interactive Left TV Panel docks cleanly on the LEFT half!
+      // Shift look gently LEFT (-1.85m) so the entire Ferrari & 3D Exhibit remain cleanly framed on the RIGHT
+      // while the compact Interactive Left TV Panel docks on the LEFT half without clipping the car!
       scratchCamDesired
         .copy(scratchPos)
-        .addScaledVector(scratchTan, -7.8)
-        .addScaledVector(scratchRight, -1.2);
-      scratchCamDesired.y = scratchPos.y + 2.6;
+        .addScaledVector(scratchTan, -8.2)
+        .addScaledVector(scratchRight, -0.75);
+      scratchCamDesired.y = scratchPos.y + 2.65;
 
       scratchLookDesired
         .copy(scratchPos)
-        .addScaledVector(scratchTan, 3.8)
-        .addScaledVector(scratchRight, -2.5);
-      scratchLookDesired.y = scratchPos.y + 1.3;
+        .addScaledVector(scratchTan, 3.6)
+        .addScaledVector(scratchRight, -1.85);
+      scratchLookDesired.y = scratchPos.y + 1.25;
     } else if (!isDesktop) {
       // Portrait mobile framing: center slightly higher and closer so the Ferrari F1 car sits
       // prominently in the open upper-center screen window above the bottom sheet & drive controls.
@@ -1545,15 +1545,29 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   const [isTabVisible, setIsTabVisible] = useState(
     typeof document !== 'undefined' ? !document.hidden : true
   );
-  const [isDesktop, setIsDesktop] = useState(
-    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
-  );
+  const [viewport, setViewport] = useState(() => ({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    h: typeof window !== 'undefined' ? window.innerHeight : 800,
+  }));
 
   useEffect(() => {
-    const onResize = () => setIsDesktop(window.innerWidth >= 768);
+    const onResize = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  // Side console & horizontal FOV layout activate only on landscape screens >= 1024px;
+  // iPad/tablet portrait (e.g. 768x1024, 820x1180, 1024x1366) uses centered car + compact bottom card.
+  const isDesktop = viewport.w >= 1024 && viewport.w >= viewport.h * 1.12;
+  const viewportAspect = viewport.h > 0 ? viewport.w / viewport.h : 1.6;
+  const baseFov =
+    viewportAspect < 0.85
+      ? 56
+      : viewportAspect < 1.15
+        ? 52
+        : viewportAspect < 1.45
+          ? 46
+          : 42;
 
   useEffect(() => {
     const syncSystemClock = () => {
@@ -2112,7 +2126,6 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
 
   const shouldRender = isOpen && isTabVisible && !isModalOpen;
   const ActiveIcon = activeStation ? STATION_ICONS[activeStation.id] : null;
-  const baseFov = isDesktop ? 42 : 54;
   const showLeftTvConsole =
     isDesktop &&
     activeStation !== null &&
@@ -2330,7 +2343,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
           data-tour="desktop-sectors"
           aria-label="Portfolio circuit stations"
           style={pillStyle}
-          className={`pointer-events-auto hidden lg:flex items-center gap-1 p-1.5 rounded-2xl backdrop-blur-2xl ${glassPillCls}`}
+          className={`pointer-events-auto hidden xl:flex items-center gap-1 p-1.5 rounded-2xl backdrop-blur-2xl ${glassPillCls}`}
         >
           {STATIONS.map((s) => {
             const isActive = activeStationId === s.id;
@@ -2384,7 +2397,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                 {atmosphere.istFormatted.split(' · ')[1] ?? atmosphere.istFormatted}
               </span>
               <span className="hidden sm:inline tabular-nums">{atmosphere.istFormatted}</span>
-              <span className={`hidden md:inline font-medium ${subtleText}`}>
+              <span className={`hidden xl:inline font-medium ${subtleText}`}>
                 · {atmosphere.phase === 'Morning' ? 'Day' : atmosphere.phase}
               </span>
               {timePreset !== 'auto' && (
@@ -2524,7 +2537,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       </div>
 
       {/* MOBILE / TABLET OUT-OF-THE-BOX MINIMAP + SECTOR TELEMETRY STRIP & 2x3 GRID DRAWER */}
-      <div className="pointer-events-none lg:hidden fixed top-[52px] sm:top-[66px] left-2.5 right-2.5 z-40 flex flex-col items-center">
+      <div className="pointer-events-none xl:hidden fixed top-[52px] sm:top-[66px] left-2.5 right-2.5 z-40 flex flex-col items-center">
         <div className="flex items-center justify-center gap-2 w-full max-w-md">
           <div
             style={pillStyle}
@@ -2662,7 +2675,11 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
             exit={{ opacity: 0, x: -20, scale: 0.98 }}
             transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
             style={sheetStyle}
-            className={`pointer-events-auto fixed left-2.5 lg:left-4 top-[118px] lg:top-20 bottom-6 lg:bottom-6 z-30 w-[350px] lg:w-[420px] xl:w-[440px] max-w-[46vw] rounded-3xl backdrop-blur-2xl flex flex-col overflow-hidden ${revealSheetCls}`}
+            className={`pointer-events-auto fixed left-2.5 lg:left-4 top-[116px] xl:top-20 ${
+              profile.isTouch
+                ? 'max-h-[calc(100dvh-192px)] xl:max-h-[calc(100dvh-156px)]'
+                : 'max-h-[calc(100dvh-140px)] xl:max-h-[calc(100dvh-104px)]'
+            } z-30 w-[360px] lg:w-[390px] xl:w-[430px] max-w-[40vw] rounded-3xl backdrop-blur-2xl flex flex-col overflow-hidden ${revealSheetCls}`}
           >
             <div
               className={`px-4 py-3 flex items-center justify-between gap-2 border-b shrink-0 ${
@@ -2746,19 +2763,20 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         )}
       </AnimatePresence>
 
-      {/* MOBILE COMPACT BOTTOM STATION DRAWER (Keeps Upper 62%+ 3D Car & F1 Circuit Clear!) */}
+      {/* MOBILE / PORTRAIT-TABLET COMPACT BOTTOM STATION DRAWER (Centered & height-bounded above drive bar!) */}
       <AnimatePresence>
         {showMobileStationSheet && activeStation && (
-          <motion.section
-            data-tv-console="true"
-            key={`mobile-sheet-${activeStation.id}`}
-            initial={{ opacity: 0, y: 24, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.98 }}
-            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            style={sheetStyle}
-            className={`pointer-events-auto fixed inset-x-2.5 bottom-[64px] max-h-[34dvh] z-30 rounded-2xl backdrop-blur-2xl flex flex-col overflow-hidden ${revealSheetCls}`}
-          >
+          <div className="pointer-events-none fixed inset-x-2.5 sm:inset-x-4 bottom-[68px] z-30 flex justify-center">
+            <motion.section
+              data-tv-console="true"
+              key={`mobile-sheet-${activeStation.id}`}
+              initial={{ opacity: 0, y: 24, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 20, scale: 0.98 }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              style={sheetStyle}
+              className={`pointer-events-auto w-full max-w-xl max-h-[34dvh] rounded-2xl backdrop-blur-2xl flex flex-col overflow-hidden ${revealSheetCls}`}
+            >
             <div
               className={`px-3.5 py-2.5 flex items-center justify-between gap-2 border-b shrink-0 ${
                 isNight ? 'border-white/15 bg-white/5' : 'border-slate-200 bg-slate-50/90'
@@ -2822,7 +2840,8 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                 onEnterClassicSite={handleTriggerClassicPitStop}
               />
             </div>
-          </motion.section>
+            </motion.section>
+          </div>
         )}
       </AnimatePresence>
 
@@ -3046,7 +3065,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
             )}
         </AnimatePresence>
 
-        <div className={`${profile.isTouch ? 'flex' : 'flex lg:hidden'} pointer-events-auto w-full max-w-md items-center justify-between gap-1.5`}>
+        <div className={`${profile.isTouch ? 'flex' : 'flex xl:hidden'} pointer-events-auto w-full max-w-md items-center justify-between gap-1.5`}>
           <button
             type="button"
             onClick={() => stepStation(-1)}
