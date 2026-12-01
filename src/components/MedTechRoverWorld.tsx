@@ -558,19 +558,37 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
         currentURef.current = r.u;
       } else {
         if (Math.abs(wheelDeltaRef.current) > 0.0001) {
-          const base = uTargetRef.current ?? r.u;
-          travelDirRef.current = wheelDeltaRef.current >= 0 ? 1 : -1;
-          uTargetRef.current = wrapUnit(base + wheelDeltaRef.current);
-          targetSpeedMpsRef.current = NORMAL_MAX_MPS;
+          const stepDelta = THREE.MathUtils.clamp(wheelDeltaRef.current, -0.12, 0.12);
           wheelDeltaRef.current = 0;
+          const base =
+            uTargetRef.current !== null &&
+            Math.abs(shortestLoopDelta(uTargetRef.current, r.u)) <= 0.22
+              ? uTargetRef.current
+              : r.u;
+          const candidate = wrapUnit(base + stepDelta);
+          const offsetFromCar = THREE.MathUtils.clamp(
+            shortestLoopDelta(candidate, r.u),
+            -0.18,
+            0.18
+          );
+          if (Math.abs(offsetFromCar) > 0.0005) {
+            uTargetRef.current = wrapUnit(r.u + offsetFromCar);
+            travelDirRef.current = offsetFromCar >= 0 ? 1 : -1;
+            targetSpeedMpsRef.current = NORMAL_MAX_MPS;
+          } else {
+            uTargetRef.current = r.u;
+            travelDirRef.current = 0;
+          }
         }
 
         const prevSpeedMps = r.uVel * curveLength;
         const currentSpeedAbs = Math.abs(prevSpeedMps);
+        const wantsReverseTarget =
+          travelDirRef.current === -1 && uTargetRef.current !== null && !input.forward;
         const isReversingFlow =
-          travelDirRef.current === -1 ||
-          (input.backward && prevSpeedMps <= 0.8) ||
-          prevSpeedMps < -0.5;
+          (input.backward && !input.forward && prevSpeedMps <= 0.8) ||
+          wantsReverseTarget ||
+          prevSpeedMps < -0.15;
 
         if (!isReversingFlow) {
           usingFreeBrain = true;
@@ -784,40 +802,67 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
             1
           );
           const lookBack = true;
+          const MAX_REVERSE_MPS = 24.0;
           if (input.backward && !input.forward) {
             uTargetRef.current = null;
             travelDirRef.current = 0;
-            const revCap = -NORMAL_MAX_MPS * 0.45;
-            const nextSpd = THREE.MathUtils.clamp(prevSpeedMps - 22.0 * dt, revCap, HYPER_MAX_MPS);
+            const revCap = -MAX_REVERSE_MPS;
+            const revAccel = prevSpeedMps > 0 ? 40.0 : 22.0;
+            const nextSpd = THREE.MathUtils.clamp(prevSpeedMps - revAccel * dt, revCap, HYPER_MAX_MPS);
             r.uVel = nextSpd / curveLength;
             r.longAccel = (nextSpd - prevSpeedMps) / Math.max(0.001, dt);
             r.isBrakingNow = true;
-          } else if (uTargetRef.current !== null && lookBack) {
-            const rawShortest = shortestLoopDelta(uTargetRef.current, r.u);
-            const backwardArc = ((r.u - uTargetRef.current) % 1 + 1) % 1;
-            const err =
-              backwardArc <= 0.02 || backwardArc >= 0.992 ? rawShortest : -backwardArc;
-            const distMeters = Math.abs(err) * curveLength;
-            if (Math.abs(err) < 0.0014 && Math.abs(r.uVel) < 0.015) {
-              r.u = uTargetRef.current;
-              r.uVel = 0;
-              r.longAccel = 0;
-              r.isBrakingNow = true;
-              uTargetRef.current = null;
-              travelDirRef.current = 0;
-            } else {
-              const cap = Math.min(
-                NORMAL_MAX_MPS * (1 - upcomingCornerSeverity * 0.3),
-                distMeters < 28 ? Math.sqrt(2 * 20 * Math.max(0.4, distMeters)) : NORMAL_MAX_MPS
-              );
-              const desired = -cap;
-              const diff = desired - prevSpeedMps;
-              const step = Math.min(Math.abs(diff), 20.0 * dt);
-              const nextSpd = prevSpeedMps + Math.sign(diff) * step;
+          } else if (travelDirRef.current === -1 && uTargetRef.current !== null && lookBack) {
+            if (prevSpeedMps > 0.25) {
+              const nextSpd = Math.max(0, prevSpeedMps - 42.0 * dt);
               r.uVel = nextSpd / curveLength;
               r.longAccel = (nextSpd - prevSpeedMps) / Math.max(0.001, dt);
-              r.isBrakingNow = distMeters < 14;
+              r.isBrakingNow = true;
+            } else {
+              const rawShortest = shortestLoopDelta(uTargetRef.current, r.u);
+              const backwardArc = ((r.u - uTargetRef.current) % 1 + 1) % 1;
+              const err =
+                backwardArc <= 0.02 || backwardArc >= 0.96 ? rawShortest : -backwardArc;
+              const distMeters = Math.abs(err) * curveLength;
+              const justCrossedRev = backwardArc >= 0.96 && backwardArc <= 0.9999;
+
+              if ((distMeters < 1.25 && Math.abs(prevSpeedMps) < 2.8) || justCrossedRev) {
+                r.u = uTargetRef.current;
+                r.uVel = 0;
+                r.longAccel = 0;
+                r.isBrakingNow = true;
+                uTargetRef.current = null;
+                travelDirRef.current = 0;
+              } else {
+                const safeBrakeCap =
+                  distMeters <= 0.45 ? 0 : Math.sqrt(2 * 10.5 * (distMeters - 0.35));
+                const cap = Math.min(
+                  MAX_REVERSE_MPS * (1 - upcomingCornerSeverity * 0.25),
+                  safeBrakeCap
+                );
+                const desired = -cap;
+                const diff = desired - prevSpeedMps;
+                const decelRate = diff > 0 ? 34.0 : 20.0;
+                const step = Math.min(Math.abs(diff), decelRate * dt);
+                const nextSpd = prevSpeedMps + Math.sign(diff) * step;
+                r.uVel = nextSpd / curveLength;
+                r.longAccel = (nextSpd - prevSpeedMps) / Math.max(0.001, dt);
+                r.isBrakingNow = diff > 0 || distMeters < 14;
+              }
             }
+          } else {
+            // Smooth coast/brake to full stop when reverse input released or switching to forward
+            const brakeStep = Math.min(
+              Math.abs(prevSpeedMps),
+              (input.forward || travelDirRef.current === 1 ? 42.0 : 26.0) * dt
+            );
+            const nextSpd =
+              Math.abs(prevSpeedMps) < 0.35
+                ? 0
+                : prevSpeedMps - Math.sign(prevSpeedMps) * brakeStep;
+            r.uVel = nextSpd / curveLength;
+            r.longAccel = (nextSpd - prevSpeedMps) / Math.max(0.001, dt);
+            r.isBrakingNow = true;
           }
           r.u = wrapUnit(r.u + r.uVel * dt);
           currentURef.current = r.u;
@@ -826,7 +871,8 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
           r.x = scratchPos.x;
           r.z = scratchPos.z;
           r.headingYaw = Math.atan2(-scratchTan.x, -scratchTan.z);
-          r.nearestIdx = Math.round(r.u * trackLut.n);
+          updatePostStepTrackPose(trackLut, r.x, r.z, pilotRef.current);
+          r.nearestIdx = pilotRef.current.nearestIdx;
         }
       }
 
@@ -1888,15 +1934,63 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     return () => window.clearTimeout(id);
   }, [victory.phase, handleReset]);
 
+  const touchSwipeYRef = useRef<number | null>(null);
+
   const handleWheel = useCallback(
     (e: React.WheelEvent<HTMLDivElement>) => {
       if (isModalOpen || isExpanded || showTour) return;
       const target = e.target as HTMLElement;
-      if (target.closest('[data-tv-console]')) return;
-      wheelDeltaRef.current += e.deltaY > 0 ? 0.018 : -0.018;
+      if (target.closest('[data-tv-console], [role="menu"]')) return;
+      const rawDelta = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+      if (Math.abs(rawDelta) < 2) return;
+      const clampedPx = THREE.MathUtils.clamp(rawDelta, -90, 90);
+      wheelDeltaRef.current = THREE.MathUtils.clamp(
+        wheelDeltaRef.current + (clampedPx / 90) * 0.011,
+        -0.12,
+        0.12
+      );
     },
     [isModalOpen, isExpanded, showTour]
   );
+
+  const handleTouchStart = useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => {
+      if (isModalOpen || isExpanded || showTour || e.touches.length !== 1) {
+        touchSwipeYRef.current = null;
+        return;
+      }
+      const target = e.target as HTMLElement;
+      if (
+        target.closest('button, a, input, textarea, [role="button"], [role="menu"], [data-tv-console]')
+      ) {
+        touchSwipeYRef.current = null;
+        return;
+      }
+      touchSwipeYRef.current = e.touches[0].clientY;
+    },
+    [isModalOpen, isExpanded, showTour]
+  );
+
+  const handleTouchMove = useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => {
+      if (touchSwipeYRef.current === null || e.touches.length !== 1) return;
+      const curY = e.touches[0].clientY;
+      const dy = touchSwipeYRef.current - curY;
+      if (Math.abs(dy) < 10) return;
+      touchSwipeYRef.current = curY;
+      const clampedSwipe = THREE.MathUtils.clamp(dy, -75, 75);
+      wheelDeltaRef.current = THREE.MathUtils.clamp(
+        wheelDeltaRef.current + (clampedSwipe / 75) * 0.012,
+        -0.12,
+        0.12
+      );
+    },
+    []
+  );
+
+  const handleTouchEnd = useCallback(() => {
+    touchSwipeYRef.current = null;
+  }, []);
 
   useEffect(() => {
     const onVis = () => setIsTabVisible(!document.hidden);
@@ -1985,10 +2079,18 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('blur', clearAll);
+    window.addEventListener('pointerup', clearAll);
+    window.addEventListener('pointercancel', clearAll);
+    window.addEventListener('touchend', clearAll);
+    window.addEventListener('touchcancel', clearAll);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', clearAll);
+      window.removeEventListener('pointerup', clearAll);
+      window.removeEventListener('pointercancel', clearAll);
+      window.removeEventListener('touchend', clearAll);
+      window.removeEventListener('touchcancel', clearAll);
     };
   }, [isOpen, isModalOpen, showTour, isExpanded, activeStationId, handleReset, goToStation, stepStation]);
 
@@ -2056,6 +2158,10 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   return (
     <div
       onWheel={handleWheel}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
       className={`fixed inset-0 h-[100dvh] w-screen z-[90] select-none overflow-hidden transition-colors duration-300 ${
         isNight ? 'bg-[#040814]' : 'bg-[#7dd3fc]'
       } ${isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none invisible'}`}
@@ -2064,6 +2170,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       aria-label="Arth Kadiya 3D F1 Circuit Portfolio"
     >
       <Canvas
+        className="touch-none"
         shadows={profile.shadowsEnabled}
         dpr={profile.dpr}
         frameloop={shouldRender ? 'always' : 'demand'}
