@@ -24,6 +24,9 @@ import {
   Clock,
   Play,
   Rewind,
+  HelpCircle,
+  Compass,
+  Gauge,
 } from 'lucide-react';
 import { ProjectItem } from '../data/projects';
 import { getDeviceProfile } from '../utils/deviceTier';
@@ -825,6 +828,22 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
         .addScaledVector(scratchTan, 3.8)
         .addScaledVector(scratchRight, -2.5);
       scratchLookDesired.y = scratchPos.y + 1.3;
+    } else if (!isDesktop) {
+      // Portrait mobile framing: center slightly higher and closer so the Ferrari F1 car sits
+      // prominently in the open upper-center screen window above the bottom sheet & drive controls.
+      const mobileBack = isDockedAtStop ? 6.8 : 7.4 + speedRatio * 1.1;
+      const mobileHeight = isDockedAtStop ? 2.55 : 2.75;
+      const mobileRight = isDockedAtStop ? 0.35 : 0.55;
+      scratchCamDesired
+        .copy(scratchPos)
+        .addScaledVector(scratchTan, -mobileBack)
+        .addScaledVector(scratchRight, mobileRight);
+      scratchCamDesired.y = scratchPos.y + mobileHeight;
+
+      scratchLookDesired
+        .copy(scratchPos)
+        .addScaledVector(scratchTanAhead, isDockedAtStop ? 0.6 : 2.4);
+      scratchLookDesired.y = scratchPos.y + (isDockedAtStop ? -0.25 : 0.15);
     } else {
       scratchCamDesired
         .copy(scratchPos)
@@ -1112,8 +1131,12 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   const [activeStationId, setActiveStationId] = useState<StationId | null>('about');
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [leftTvMinimized, setLeftTvMinimized] = useState<boolean>(false);
-  const [mobileSheetMinimized, setMobileSheetMinimized] = useState<boolean>(false);
+  const [mobileSheetMinimized, setMobileSheetMinimized] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
   const [sectorMenuOpen, setSectorMenuOpen] = useState<boolean>(false);
+  const [showHowToUse, setShowHowToUse] = useState<boolean>(false);
+  const [showQuickHint, setShowQuickHint] = useState<boolean>(true);
   const [indiaTime, setIndiaTime] = useState(() => getIndiaTimeSnapshot());
   const [indiaWeather, setIndiaWeather] = useState<IndiaWeatherState>(() =>
     getFallbackIndiaWeather(indiaTime.month, indiaTime.decimalHour)
@@ -1243,6 +1266,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       if (pressed) {
         clearVictoryTimers();
         setSectorMenuOpen(false);
+        setShowQuickHint(false);
         setVictory((v) => (v.phase !== 'idle' ? { phase: 'idle', senderName: '' } : v));
       }
       inputRef.current[key] = pressed;
@@ -1346,6 +1370,8 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       }
       setSectorMenuOpen(false);
       setIsExpanded(false);
+      setShowHowToUse(false);
+      setShowQuickHint(false);
       setLeftTvMinimized(false);
       setMobileSheetMinimized(false);
       uTargetRef.current = station.u;
@@ -1356,6 +1382,8 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   // Trigger Pit Stop: if already parked inside Pit Box on side road, open Classic Website right away;
   // otherwise drive to PIT_ENTRY_U, peel RIGHT into the C-shaped Pit Lane, park in Pit Box, and open Classic Website.
   const handleTriggerClassicPitStop = useCallback(() => {
+    setShowHowToUse(false);
+    setShowQuickHint(false);
     if (activeStationId === 'pitstop' && telemetry.isDocked) {
       pendingPitEnterRef.current = false;
       onEnterPitStop?.();
@@ -1488,9 +1516,10 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     setVictory({ phase: 'idle', senderName: '' });
     setSectorMenuOpen(false);
     setIsExpanded(false);
+    setShowHowToUse(false);
     setLeftTvMinimized(false);
-    setMobileSheetMinimized(false);
-  }, [clearVictoryTimers]);
+    setMobileSheetMinimized(!isDesktop);
+  }, [clearVictoryTimers, isDesktop]);
 
   // After barrier crash on failed submission, hold red-flag crash briefly (2.8s) then restart everything cleanly
   useEffect(() => {
@@ -1503,12 +1532,13 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
 
   const handleWheel = useCallback(
     (e: React.WheelEvent<HTMLDivElement>) => {
-      if (isModalOpen || isExpanded) return;
+      if (isModalOpen || isExpanded || showHowToUse) return;
       const target = e.target as HTMLElement;
       if (target.closest('[data-tv-console]')) return;
+      setShowQuickHint(false);
       wheelDeltaRef.current += e.deltaY > 0 ? 0.018 : -0.018;
     },
-    [isModalOpen, isExpanded]
+    [isModalOpen, isExpanded, showHowToUse]
   );
 
   useEffect(() => {
@@ -1541,13 +1571,24 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
 
       const k = e.key.toLowerCase();
       if (e.key === 'Escape') {
+        if (showHowToUse) {
+          e.preventDefault();
+          setShowHowToUse(false);
+          return;
+        }
         if (isExpanded) {
           e.preventDefault();
           setIsExpanded(false);
         }
         return;
       }
-      if (e.key === 'Enter' && activeStationId && !isExpanded) {
+      if (e.key === '?' || k === 'h') {
+        e.preventDefault();
+        setShowHowToUse((o) => !o);
+        setShowQuickHint(false);
+        return;
+      }
+      if (e.key === 'Enter' && activeStationId && !isExpanded && !showHowToUse) {
         e.preventDefault();
         setIsExpanded(true);
         return;
@@ -1574,10 +1615,14 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       } else if (k === 'w' || e.key === 'ArrowUp') {
         e.preventDefault();
         setIsExpanded(false);
+        setShowHowToUse(false);
+        setShowQuickHint(false);
         inputRef.current.forward = true;
       } else if (k === 's' || e.key === 'ArrowDown') {
         e.preventDefault();
         setIsExpanded(false);
+        setShowHowToUse(false);
+        setShowQuickHint(false);
         inputRef.current.backward = true;
       }
     };
@@ -1600,7 +1645,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', clearAll);
     };
-  }, [isOpen, isModalOpen, isExpanded, activeStationId, handleReset, goToStation, stepStation]);
+  }, [isOpen, isModalOpen, isExpanded, showHowToUse, activeStationId, handleReset, goToStation, stepStation]);
 
   const activeStation = useMemo(
     () => [...STATIONS, PIT_STOP_SPEC].find((s) => s.id === activeStationId) ?? null,
@@ -1622,7 +1667,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   const shadowsEnabled = profile.tier !== 'low' && profile.networkTier !== 'slow';
   const shadowResolution = profile.tier === 'high' ? 2048 : 1024;
   const ActiveIcon = activeStation ? STATION_ICONS[activeStation.id] : null;
-  const baseFov = profile.isTouch ? 50 : 42;
+  const baseFov = isDesktop ? 42 : 54;
   const showLeftTvConsole =
     isDesktop &&
     activeStation !== null &&
@@ -1824,6 +1869,21 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
 
           <button
             type="button"
+            onClick={() => {
+              setShowHowToUse(true);
+              setShowQuickHint(false);
+            }}
+            title="How to use portfolio (?)"
+            aria-label="How to use portfolio"
+            style={pillStyle}
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-2xl backdrop-blur-2xl text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98] ${glassPillCls}`}
+          >
+            <HelpCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="hidden sm:inline">Guide</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleReset}
             title="Restart lap (R)"
             aria-label="Restart lap"
@@ -1834,6 +1894,51 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
           </button>
         </div>
       </div>
+
+      {/* NON-BLOCKING FIRST-VISIT QUICK HINT STRIP (Never covers the F1 car!) */}
+      <AnimatePresence>
+        {showQuickHint && !showHowToUse && !isExpanded && victory.phase === 'idle' && (
+          <motion.div
+            key="quick-how-to-hint"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none fixed top-[106px] sm:top-[116px] lg:top-[72px] left-2.5 right-2.5 z-30 flex justify-center"
+          >
+            <div
+              style={pillStyle}
+              className={`pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-2xl max-w-[92vw] ${glassPillCls}`}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setShowHowToUse(true);
+                  setShowQuickHint(false);
+                }}
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-left truncate"
+              >
+                <Compass className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="truncate">
+                  {isDesktop
+                    ? 'Drive with Arrows or Scroll · Click Pit Stop for Classic View · Press ? for Guide'
+                    : 'Tap Drive below to move · Hold Play for gas · Tap ? for Guide'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowQuickHint(false)}
+                aria-label="Dismiss navigation hint"
+                className={`p-0.5 rounded-full transition-colors ${
+                  isNight ? 'hover:bg-white/15 text-neutral-300' : 'hover:bg-slate-200 text-slate-600'
+                }`}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* MOBILE / TABLET OUT-OF-THE-BOX SECTOR TELEMETRY PILL & 2x3 GRID DRAWER (Zero horizontal scrollbar!) */}
       <div className="pointer-events-none lg:hidden fixed top-[54px] sm:top-[66px] left-2.5 right-2.5 z-40 flex flex-col items-center">
@@ -2471,6 +2576,134 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                 onContactFailure={handleContactFailure}
                 onEnterClassicSite={handleTriggerClassicPitStop}
               />
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* HOW TO USE THIS 3D PORTFOLIO GUIDE MODAL */}
+      <AnimatePresence>
+        {showHowToUse && (
+          <motion.div
+            key="how-to-use-modal"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setShowHowToUse(false)}
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
+          >
+            <motion.section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="guide-modal-title"
+              initial={{ opacity: 0, y: 20, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 14, scale: 0.96 }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              style={sheetStyle}
+              className={`w-full max-w-xl max-h-[85dvh] overflow-y-auto rounded-2xl sm:rounded-3xl p-5 sm:p-6 backdrop-blur-2xl ${revealSheetCls}`}
+            >
+              <div className="flex items-start justify-between gap-3 pb-4 border-b border-current/15">
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                      isNight ? 'bg-white/10 text-amber-400' : 'bg-slate-200 text-slate-900'
+                    }`}
+                  >
+                    <Compass className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className={`text-[10px] font-bold uppercase tracking-wider ${subtleText}`}>
+                      Circuit Navigation Manual
+                    </p>
+                    <h2 id="guide-modal-title" className="text-lg sm:text-xl font-semibold">
+                      How to Use This 3D Portfolio
+                    </h2>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowHowToUse(false)}
+                  aria-label="Close guide"
+                  className={`p-2 rounded-xl transition-transform active:scale-95 ${secondaryBtn}`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-5">
+                <div
+                  className={`rounded-2xl p-3.5 border ${
+                    isNight ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <ChevronRight className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <h3 className="text-[13px] font-semibold">Auto Drive Between Stations</h3>
+                  </div>
+                  <p className={`text-[12px] leading-relaxed ${mutedText}`}>
+                    Tap Drive to Next at the bottom, select any station from the top sector menu, or press Left and Right Arrows on keyboard to drive from About through Contact.
+                  </p>
+                </div>
+
+                <div
+                  className={`rounded-2xl p-3.5 border ${
+                    isNight ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <Gauge className="w-4 h-4 text-sky-400 shrink-0" />
+                    <h3 className="text-[13px] font-semibold">Manual F1 Driving</h3>
+                  </div>
+                  <p className={`text-[12px] leading-relaxed ${mutedText}`}>
+                    Hold the bottom Play or Rewind buttons on mobile, or hold W and S or use Mouse Wheel on desktop to control throttle and braking directly.
+                  </p>
+                </div>
+
+                <div
+                  className={`rounded-2xl p-3.5 border ${
+                    isNight ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <Maximize2 className="w-4 h-4 text-amber-400 shrink-0" />
+                    <h3 className="text-[13px] font-semibold">Open Station Details</h3>
+                  </div>
+                  <p className={`text-[12px] leading-relaxed ${mutedText}`}>
+                    Tap the bottom Station pill to view compact details, tap Full or press Enter to expand full screen, and submit the Contact form for a victory lap.
+                  </p>
+                </div>
+
+                <div
+                  className={`rounded-2xl p-3.5 border ${
+                    isNight ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <Flag className="w-4 h-4 text-red-500 shrink-0" />
+                    <h3 className="text-[13px] font-semibold">Pit Stop Classic Website</h3>
+                  </div>
+                  <p className={`text-[12px] leading-relaxed ${mutedText}`}>
+                    Tap the red Pit Stop button anytime to pull into the side pit lane garage and switch to the classic layout. Tap Exit inside Pit Stop to launch back on track.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <p className={`text-[11px] font-mono ${subtleText}`}>
+                  Keys: 1 to 6 jump sectors · R restart lap · ? toggle guide
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowHowToUse(false)}
+                  className={`px-4 py-2 rounded-xl text-[12px] font-semibold transition-transform active:scale-[0.98] ${primaryBtn}`}
+                >
+                  Start Driving
+                </button>
+              </div>
             </motion.section>
           </motion.div>
         )}
