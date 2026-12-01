@@ -6,14 +6,20 @@ export default defineConfig({
   build: {
     cssCodeSplit: true,
     sourcemap: false,
-    chunkSizeWarningLimit: 600,
+    chunkSizeWarningLimit: 720,
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vendor-react': ['react', 'react-dom'],
-          'vendor-motion': ['framer-motion'],
-          'vendor-three': ['three', '@react-three/fiber', '@react-three/drei', 'three-stdlib'],
-          'vendor-icons': ['lucide-react'],
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('react-dom') || id.includes('/react/') || id.includes('\\react\\') || id.includes('scheduler')) {
+            return 'vendor-react';
+          }
+          if (id.includes('framer-motion')) return 'vendor-motion';
+          if (id.includes('lucide-react')) return 'vendor-icons';
+          if (id.includes('@react-three/')) return 'vendor-r3f';
+          if (id.includes('three-stdlib')) return 'vendor-three-stdlib';
+          if (id.includes('/three/') || id.includes('\\three\\')) return 'vendor-three';
+          return undefined;
         },
       },
     },

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Moon, Sun, Menu, X, Search, Compass } from 'lucide-react';
-import { useTheme } from './ThemeContext';
+import { useTheme } from './themeStore';
 import AKimage from '/Icon/AK.jpg';
 
 interface NavbarProps {

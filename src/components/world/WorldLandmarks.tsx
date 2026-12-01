@@ -1,8 +1,9 @@
 import React, { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
-import { STLLoader } from 'three-stdlib';
+import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import * as THREE from 'three';
+import { getDeviceProfile } from '../../utils/deviceTier';
 import {
   createF1BroadcastScreenTexture,
   createGantrySignTexture,
@@ -168,14 +169,17 @@ const NormalizedGLBProp: React.FC<{
   );
 };
 
-// Preload core exhibit props using local Draco decoder; trees & lamps stream progressively on 3G/4G/5G
-[
-  '/models/research_pc.glb',
-  '/models/book_open.glb',
-  '/models/projects_pc.glb',
-  '/models/radar.glb',
-  '/models/antenna.glb',
-].forEach((p) => useGLTF.preload(p, '/draco/'));
+// Preload core exhibit props on fast networks/capable hardware; 2G/3G/low-RAM stream lazily on demand
+const landmarksPreloadProfile = getDeviceProfile();
+if (landmarksPreloadProfile.webglSupported && landmarksPreloadProfile.preloadModels) {
+  [
+    '/models/research_pc.glb',
+    '/models/book_open.glb',
+    '/models/projects_pc.glb',
+    '/models/radar.glb',
+    '/models/antenna.glb',
+  ].forEach((p) => useGLTF.preload(p, '/draco/'));
+}
 
 /**
  * Roadside stadium light pole with real inward/downward SpotLight physics aimed over the tarmac.
@@ -1156,22 +1160,36 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
   activeStationId,
   loadSceneryProps = true,
 }) => {
+  const profile = useMemo(() => getDeviceProfile(), []);
   const pitCurve = useMemo(
     () => pitCurveProp ?? createPitLaneCurve(curve),
     [pitCurveProp, curve]
   );
   const roadBundle = useMemo(
-    () => buildJourneyRoadGeometries(curve, pitCurve),
-    [curve, pitCurve]
+    () =>
+      buildJourneyRoadGeometries(curve, pitCurve, {
+        roadSegments: profile.roadSegments,
+        terrainGridSegs: profile.terrainGridSegs,
+      }),
+    [curve, pitCurve, profile.roadSegments, profile.terrainGridSegs]
   );
   const sampleTerrain = useMemo(
     () => buildTerrainSampler(curve, pitCurve),
     [curve, pitCurve]
   );
   // Built ONCE so toggling Day <-> Night swaps ZERO textures or meshes (0ms toggle!)
-  const highwayMaps = useMemo(() => createHighwayAsphaltTexture(true), []);
-  const kerbTex = useMemo(() => createFiaKerbTexture(false), []);
-  const terrainMaps = useMemo(() => createTerrainMaps(false), []);
+  const highwayMaps = useMemo(
+    () => createHighwayAsphaltTexture(true, profile.textureSize, profile.textureAnisotropy),
+    [profile.textureSize, profile.textureAnisotropy]
+  );
+  const kerbTex = useMemo(
+    () => createFiaKerbTexture(false, profile.textureAnisotropy),
+    [profile.textureAnisotropy]
+  );
+  const terrainMaps = useMemo(
+    () => createTerrainMaps(false, profile.textureSize, profile.textureAnisotropy),
+    [profile.textureSize, profile.textureAnisotropy]
+  );
   const startGridTex = useMemo(() => createStartFinishGridTexture(), []);
   const gantrySignTex = useMemo(() => createGantrySignTexture(), []);
   const brakeBoardTextures = useMemo(
@@ -1187,7 +1205,7 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
       const right = new THREE.Vector3().crossVectors(tan, up).normalize();
       const yaw = Math.atan2(-tan.x, -tan.z);
 
-      const bannerU = (s.u + 0.015) % 1;
+      const bannerU = (s.u + 0.011) % 1;
       const bannerPos = curve.getPointAt(bannerU);
       const bannerTan = curve.getTangentAt(bannerU);
       const bannerYaw = Math.atan2(-bannerTan.x, -bannerTan.z);
@@ -1238,8 +1256,9 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
       { url: '/models/pine_1.glb', size: 6.8 },
     ];
 
-    for (let i = 0; i < 64; i++) {
-      const u = i / 64;
+    const stepCount = profile.scenerySteps;
+    for (let i = 0; i < stepCount; i++) {
+      const u = i / stepCount;
       curve.getPointAt(u, pt);
       curve.getTangentAt(u, tan);
       right.crossVectors(tan, up).normalize();
@@ -1286,9 +1305,9 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
     }
 
     // Authentic F1 Braking Countdown Boards (150m / 100m / 50m) upstream of major braking zones (kept clear of pit fork)
-    [0.125, 0.295, 0.465, 0.635, 0.745].forEach((zoneStartU) => {
+    [0.185, 0.395, 0.555, 0.715].forEach((zoneStartU) => {
       [0, 1, 2].forEach((stepIdx) => {
-        const bu = (zoneStartU + stepIdx * 0.009) % 1;
+        const bu = (zoneStartU + stepIdx * 0.016) % 1;
         if (bu >= PIT_ENTRY_U - 0.015 && bu <= PIT_EXIT_U + 0.015) return;
         curve.getPointAt(bu, pt);
         curve.getTangentAt(bu, tan);
@@ -1309,10 +1328,10 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
     });
 
     return { lamps, barrierPosts, trees, brakeBoards };
-  }, [curve, sampleTerrain, stationTransforms]);
+  }, [curve, sampleTerrain, stationTransforms, profile.scenerySteps]);
 
   const gantries = useMemo(() => {
-    return [0.007, 0.45].map((u) => {
+    return [0.003, 0.53].map((u) => {
       const pos = curve.getPointAt(u);
       const tan = curve.getTangentAt(u);
       const yaw = Math.atan2(-tan.x, -tan.z);

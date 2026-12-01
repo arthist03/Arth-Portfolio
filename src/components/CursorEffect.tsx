@@ -1,5 +1,7 @@
 import { useEffect, useRef, useCallback, useState } from "react";
-import { useTheme } from "./ThemeContext";
+import { useTheme } from "./themeStore";
+
+const PARTICLE_COLORS = ["#f59e0b", "#ef4444", "#3b82f6", "#10b981", "#8b5cf6"];
 
 const CursorEffect = () => {
   const cursorRef = useRef<HTMLDivElement>(null);
@@ -11,15 +13,14 @@ const CursorEffect = () => {
   const [isTouchDevice, setIsTouchDevice] = useState(false);
 
   useEffect(() => {
-    // Detect mobile touch devices (coarse pointer)
+    // Detect mobile touch devices (coarse pointer) or reduced motion preference
     const isTouch =
       window.matchMedia("(pointer: coarse)").matches ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
       "ontouchstart" in window ||
       navigator.maxTouchPoints > 0;
     setIsTouchDevice(isTouch);
   }, []);
-
-  const colors = ["#f59e0b", "#ef4444", "#3b82f6", "#10b981", "#8b5cf6"];
 
   const createParticle = useCallback(
     (x: number, y: number) => {
@@ -32,7 +33,7 @@ const CursorEffect = () => {
       particle.style.width = `${Math.random() * 8 + 6}px`;
       particle.style.height = `${Math.random() * 8 + 6}px`;
       particle.style.border = theme === "dark" ? "1.5px solid #ffffff" : "1.5px solid #0f172a";
-      particle.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+      particle.style.backgroundColor = PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)];
       
       document.body.appendChild(particle);
 

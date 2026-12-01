@@ -1,8 +1,8 @@
 import React, { useRef, useMemo, useEffect } from 'react';
 import { useLoader, useFrame } from '@react-three/fiber';
-import { STLLoader } from 'three-stdlib';
+import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import * as THREE from 'three';
-import { useTheme } from './ThemeContext';
+import { useTheme } from './themeStore';
 
 export type CadViewMode = 'solid' | 'wireframe' | 'xray';
 

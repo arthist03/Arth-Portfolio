@@ -9,8 +9,11 @@ export interface RoadPbrMaps {
  * Photorealistic Formula-grade circuit asphalt with darkened racing-line rubber groove,
  * fine mineral aggregate micro-grain, and crisp white FIA track limit lines.
  */
-export function createHighwayAsphaltTexture(isNight: boolean): RoadPbrMaps {
-  const size = 512;
+export function createHighwayAsphaltTexture(
+  isNight: boolean,
+  size: 256 | 512 = 512,
+  anisotropy = 8
+): RoadPbrMaps {
   const colorCanvas = document.createElement('canvas');
   colorCanvas.width = size;
   colorCanvas.height = size;
@@ -36,7 +39,9 @@ export function createHighwayAsphaltTexture(isNight: boolean): RoadPbrMaps {
     cCtx.fillStyle = grad;
     cCtx.fillRect(0, 0, size, size);
 
-    for (let i = 0; i < 6500; i++) {
+    const scaleFactor = size / 512;
+    const grainCount = Math.round(6500 * scaleFactor);
+    for (let i = 0; i < grainCount; i++) {
       const px = (i * 107) % size;
       const py = (i * 193) % size;
       const shade = (i % 7) * 5;
@@ -51,19 +56,23 @@ export function createHighwayAsphaltTexture(isNight: boolean): RoadPbrMaps {
       bCtx.fillRect(px, py, 2, 2);
     }
 
+    const lineW = Math.max(4, Math.round(10 * scaleFactor));
+    const edgePad = Math.max(6, Math.round(14 * scaleFactor));
     cCtx.fillStyle = 'rgba(248, 250, 252, 0.9)';
-    cCtx.fillRect(14, 0, 10, size);
-    cCtx.fillRect(size - 24, 0, 10, size);
+    cCtx.fillRect(edgePad, 0, lineW, size);
+    cCtx.fillRect(size - edgePad - lineW, 0, lineW, size);
 
+    const dashW = Math.max(3, Math.round(6 * scaleFactor));
+    const dashLen = Math.round(84 * scaleFactor);
     cCtx.fillStyle = 'rgba(250, 204, 21, 0.65)';
-    cCtx.fillRect(size / 2 - 3, 24, 6, 84);
-    cCtx.fillRect(size / 2 - 3, 280, 6, 84);
+    cCtx.fillRect(size / 2 - dashW / 2, Math.round(24 * scaleFactor), dashW, dashLen);
+    cCtx.fillRect(size / 2 - dashW / 2, Math.round(280 * scaleFactor), dashW, dashLen);
   }
 
   const map = new THREE.CanvasTexture(colorCanvas);
   map.wrapS = THREE.ClampToEdgeWrapping;
   map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 8;
+  map.anisotropy = anisotropy;
 
   const bumpMap = new THREE.CanvasTexture(bumpCanvas);
   bumpMap.wrapS = THREE.ClampToEdgeWrapping;
@@ -75,7 +84,7 @@ export function createHighwayAsphaltTexture(isNight: boolean): RoadPbrMaps {
 /**
  * Red & white FIA Formula 1 apex kerb stripes.
  */
-export function createFiaKerbTexture(isNight: boolean): THREE.CanvasTexture {
+export function createFiaKerbTexture(isNight: boolean, anisotropy = 8): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 256;
@@ -92,7 +101,7 @@ export function createFiaKerbTexture(isNight: boolean): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 8;
+  tex.anisotropy = anisotropy;
   return tex;
 }
 
@@ -100,8 +109,11 @@ export function createFiaKerbTexture(isNight: boolean): THREE.CanvasTexture {
  * Seamless high-craft micro-detail organic terrain grain & surface bump map.
  * Neutral luminance-balanced albedo blends cleanly with per-vertex meadow & alpine rock colors.
  */
-export function createTerrainMaps(isNight: boolean): RoadPbrMaps {
-  const size = 512;
+export function createTerrainMaps(
+  isNight: boolean,
+  size: 256 | 512 = 512,
+  anisotropy = 8
+): RoadPbrMaps {
   const colorCanvas = document.createElement('canvas');
   colorCanvas.width = size;
   colorCanvas.height = size;
@@ -126,11 +138,13 @@ export function createTerrainMaps(isNight: boolean): RoadPbrMaps {
     };
 
     // Soft overlapping organic mottling across wrap edges
-    for (let i = 0; i < 420; i++) {
+    const terrainScale = size / 512;
+    const patchCount = Math.round(420 * terrainScale);
+    for (let i = 0; i < patchCount; i++) {
       const cx = rand() * size;
       const cy = rand() * size;
-      const rx = 14 + rand() * 34;
-      const ry = 10 + rand() * 26;
+      const rx = (14 + rand() * 34) * terrainScale;
+      const ry = (10 + rand() * 26) * terrainScale;
       const v = isNight ? Math.round(45 + rand() * 32) : Math.round(205 + rand() * 42);
       const warmShift = rand() > 0.65 ? 8 : 0;
       cCtx.fillStyle = `rgba(${v + warmShift}, ${v + 4}, ${Math.max(0, v - 6)}, 0.16)`;
@@ -146,7 +160,8 @@ export function createTerrainMaps(isNight: boolean): RoadPbrMaps {
     }
 
     // Fine mineral & grass micro-strokes for tactile terrain shading
-    for (let i = 0; i < 9000; i++) {
+    const fiberCount = Math.round(9000 * (size / 512));
+    for (let i = 0; i < fiberCount; i++) {
       const px = rand() * size;
       const py = rand() * size;
       const len = 2 + rand() * 5;
@@ -177,7 +192,7 @@ export function createTerrainMaps(isNight: boolean): RoadPbrMaps {
   map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(28, 28);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
+  map.anisotropy = anisotropy;
 
   const bumpMap = new THREE.CanvasTexture(bumpCanvas);
   bumpMap.wrapS = THREE.RepeatWrapping;

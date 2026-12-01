@@ -12,7 +12,7 @@ import {
   Gamepad2,
 } from 'lucide-react';
 import { PROJECTS, ProjectItem } from '../data/projects';
-import { useTheme } from './ThemeContext';
+import { useTheme } from './themeStore';
 
 interface CommandPaletteProps {
   isOpen: boolean;

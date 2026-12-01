@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { Activity, SlidersHorizontal } from 'lucide-react';
-import { useTheme } from './ThemeContext';
+import { useTheme } from './themeStore';
 import { getDeviceProfile } from '../utils/deviceTier';
 
 type SignalMode = 'ecg' | 'ehg-term' | 'ehg-preterm';

@@ -1,20 +1,22 @@
-import { Suspense, useState, useEffect, useCallback, useRef, lazy } from 'react';
+import { Suspense, useState, useEffect, useCallback, useRef, useMemo, lazy } from 'react';
 import ProjectModal from './components/ProjectModal';
 import { ThemeProvider } from './components/ThemeContext';
 import { RoboticsF1Loader, AKLoaderPhase } from './components/world/RoboticsF1Loader';
 import { ProjectItem } from './data/projects';
+import { getDeviceProfile } from './utils/deviceTier';
 
 const MedTechRoverWorld = lazy(() => import('./components/MedTechRoverWorld'));
 const ClassicPortfolioView = lazy(() => import('./components/ClassicPortfolioView'));
 
 function App() {
+  const profile = useMemo(() => getDeviceProfile(), []);
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [mountWorld, setMountWorld] = useState(false);
   const [loaderPhase, setLoaderPhase] = useState<AKLoaderPhase | 'done'>('enter_slam');
-  const [inClassicPitStop, setInClassicPitStop] = useState(false);
+  const [inClassicPitStop, setInClassicPitStop] = useState(() => !profile.webglSupported);
   const [pitExitSignal, setPitExitSignal] = useState(0);
 
-  const sceneReadyRef = useRef(false);
+  const sceneReadyRef = useRef(!profile.webglSupported);
   const loaderStartRef = useRef<number>(performance.now());
   const exitTimerRef = useRef<number | null>(null);
 
@@ -31,7 +33,9 @@ function App() {
 
   useEffect(() => {
     const tMount = window.setTimeout(() => {
-      setMountWorld(true);
+      if (profile.webglSupported) {
+        setMountWorld(true);
+      }
       setLoaderPhase((cur) => {
         if (cur !== 'enter_slam') return cur;
         if (sceneReadyRef.current) {
@@ -52,7 +56,7 @@ function App() {
       window.clearTimeout(tFailSafe);
       if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
     };
-  }, [triggerExitSequence]);
+  }, [triggerExitSequence, profile.webglSupported]);
 
   const handleSceneReady = useCallback(() => {
     sceneReadyRef.current = true;
@@ -83,7 +87,7 @@ function App() {
   return (
     <ThemeProvider>
       <div className="min-h-screen bg-[#07090d] text-white relative">
-        {mountWorld && (
+        {mountWorld && profile.webglSupported && (
           <Suspense fallback={null}>
             <MedTechRoverWorld
               isOpen={!inClassicPitStop}

@@ -42,7 +42,7 @@ export const STATIONS: StationSpec[] = [
     title: 'Springer Nature Publication',
     subtitle: '95.85% AUC-ROC Clinical EHG Preterm Birth Classification (2026)',
     shortLabel: 'Research',
-    u: 0.18,
+    u: 0.305,
     accentHex: '#10b981',
     shoulderSide: 7.5,
   },
@@ -52,7 +52,7 @@ export const STATIONS: StationSpec[] = [
     title: 'Academic Background',
     subtitle: 'IIT Jodhpur & AIIMS Jodhpur · MIT Manipal · Ganpat University',
     shortLabel: 'Education',
-    u: 0.35,
+    u: 0.455,
     accentHex: '#eab308',
     shoulderSide: 0, // Towering Titanium Academic Gateway Arch spanning across the circuit!
   },
@@ -62,7 +62,7 @@ export const STATIONS: StationSpec[] = [
     title: 'Professional Experience',
     subtitle: 'Surgical Robotics Vision @ SS Innovations · IEEE Bombay · Hospitals',
     shortLabel: 'Experience',
-    u: 0.52,
+    u: 0.61,
     accentHex: '#0ea5e9',
     shoulderSide: 7.8,
   },
@@ -72,7 +72,7 @@ export const STATIONS: StationSpec[] = [
     title: 'Selected Engineering Projects',
     subtitle: 'Medical AI, Real-Time Computer Vision, Edge TFLite & Robotics',
     shortLabel: 'Projects',
-    u: 0.69,
+    u: 0.77,
     accentHex: '#6366f1',
     shoulderSide: 7.6,
   },
@@ -82,18 +82,18 @@ export const STATIONS: StationSpec[] = [
     title: 'Direct Contact & Collaborations',
     subtitle: 'Open for Clinical ML, Surgical Robotics & Medical Tech Roles',
     shortLabel: 'Contact',
-    u: 0.916,
+    u: 0.98,
     accentHex: '#3b82f6',
     shoulderSide: 7.4,
   },
 ];
 
 /**
- * Right-side C-shaped Pit Lane branching cleanly off the main straight before Contact,
- * running parallel through the Pit Stop Complex, and rejoining cleanly before Contact.
+ * Right-side C-shaped Pit Lane branching cleanly off the 520m main straight before Contact,
+ * running dead parallel through the Pit Stop Complex, and rejoining cleanly before Contact.
  */
-export const PIT_ENTRY_U = 0.800;
-export const PIT_EXIT_U = 0.902;
+export const PIT_ENTRY_U = 0.9;
+export const PIT_EXIT_U = 0.966;
 export const PIT_BOX_T = 0.50;
 
 export const PIT_STOP_SPEC: StationSpec = {
@@ -102,33 +102,32 @@ export const PIT_STOP_SPEC: StationSpec = {
   title: 'Classic Website Pit Stop',
   subtitle: 'Box Box · Pit Lane Side Road for Traditional Editorial Portfolio',
   shortLabel: 'Pit Stop',
-  u: 0.851,
+  u: 0.933,
   accentHex: '#dc2626',
   shoulderSide: 6.4,
 };
 
 /**
- * Expanded ~920m curvy Real-GP F1 circuit with flowing Esses, hairpins, carousel, and wide pit straight.
- * Minimum non-adjacent track separation >= 33m ensures zero barrier/terrain self-intersection.
+ * Expanded ~1.52 km Real-GP F1 circuit featuring a continuous ~520m full-throttle main straight
+ * along x = 0 feeding Turn 1 braking, flowing elevated esses, carousel, and double-apex return.
  */
 export const JOURNEY_CONTROL_POINTS: [number, number, number][] = [
-  [0, 0.0, 42],
-  [-1, 0.2, -16],
-  [-36, 1.4, -56],
-  [-22, 2.2, -98],
-  [-72, 3.2, -126],
-  [-106, 4.1, -162],
-  [-82, 4.8, -214],
-  [-24, 3.8, -238],
-  [16, 2.5, -206],
-  [62, 2.8, -242],
-  [108, 2.0, -212],
-  [112, 1.1, -148],
-  [66, 0.7, -108],
-  [94, 0.4, -62],
-  [68, 0.2, -12],
-  [38, 0.05, 42],
-  [1, 0.0, 76],
+  [0, 0.0, 50],
+  [0, 0.0, -85],
+  [0, 0.0, -225],
+  [0, 0.0, -345],
+  [-22, 0.6, -382],
+  [-84, 2.2, -365],
+  [-96, 3.8, -270],
+  [-56, 5.0, -172],
+  [-100, 5.8, -75],
+  [-78, 4.2, 42],
+  [-94, 2.2, 162],
+  [-78, 0.9, 272],
+  [-38, 0.2, 315],
+  [0, 0.0, 290],
+  [0, 0.0, 212],
+  [0, 0.0, 132],
 ];
 
 export function createJourneyCurve(): THREE.CatmullRomCurve3 {
@@ -258,7 +257,7 @@ export function buildTerrainSampler(
   curve: THREE.CatmullRomCurve3,
   pitCurve?: THREE.CatmullRomCurve3
 ) {
-  const sampleCount = 260;
+  const sampleCount = 440;
   const pts: { x: number; y: number; z: number }[] = [];
   const tmp = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
@@ -308,11 +307,11 @@ export function buildTerrainSampler(
       Math.abs(Math.sin(wx * 0.048 - wz * 0.042)) * 2.4 +
       1.8;
 
-    // Asymmetric distant Alpine mountain ring beyond 170m from enlarged circuit center (0, -96)
-    const cx = wx;
-    const cz = wz + 96;
+    // Asymmetric distant Alpine mountain ring beyond ~395m from 1.52km circuit center (-52, -32)
+    const cx = wx + 52;
+    const cz = wz + 32;
     const radial = Math.sqrt(cx * cx + cz * cz);
-    const rimT = Math.max(0, Math.min(1, (radial - 168) / 135));
+    const rimT = Math.max(0, Math.min(1, (radial - 395) / 170));
     const ang = Math.atan2(cz, cx);
     const ridgeNoise =
       0.55 +
@@ -348,9 +347,11 @@ export interface RoadMeshBundle {
  */
 export function buildJourneyRoadGeometries(
   curve: THREE.CatmullRomCurve3,
-  pitCurve?: THREE.CatmullRomCurve3
+  pitCurve?: THREE.CatmullRomCurve3,
+  options?: { roadSegments?: number; terrainGridSegs?: number }
 ): RoadMeshBundle {
-  const segments = 500;
+  const segments = options?.roadSegments ?? 780;
+  const terrainSegs = options?.terrainGridSegs ?? 196;
   const roadHalfW = 3.25;
   const kerbOuterW = 3.72;
   const shoulderHalfW = 4.65; // Compact width guaranteed < minimum curve radius -> zero self-intersection!
@@ -398,7 +399,7 @@ export function buildJourneyRoadGeometries(
       ryRoad,
       pt.z + right.z * roadHalfW
     );
-    asphaltUv.push(0, uvLoop * 144, 1, uvLoop * 144);
+    asphaltUv.push(0, uvLoop * 230, 1, uvLoop * 230);
 
     kerbLeftPos.push(
       pt.x - right.x * kerbOuterW,
@@ -408,7 +409,7 @@ export function buildJourneyRoadGeometries(
       ryKerb,
       pt.z - right.z * roadHalfW
     );
-    kerbLeftUv.push(0, uvLoop * 300, 1, uvLoop * 300);
+    kerbLeftUv.push(0, uvLoop * 480, 1, uvLoop * 480);
 
     kerbRightPos.push(
       pt.x + right.x * roadHalfW,
@@ -418,7 +419,7 @@ export function buildJourneyRoadGeometries(
       ryKerb,
       pt.z + right.z * kerbOuterW
     );
-    kerbRightUv.push(0, uvLoop * 300, 1, uvLoop * 300);
+    kerbRightUv.push(0, uvLoop * 480, 1, uvLoop * 480);
 
     shoulderPos.push(
       pt.x - right.x * shoulderHalfW,
@@ -448,10 +449,10 @@ export function buildJourneyRoadGeometries(
   }
 
   // Open main-track right guardrail leaving clean Pit Entry & Pit Exit openings (u in [0.785, 0.902])
-  const gapStart = PIT_ENTRY_U - 0.005;
-  const gapEnd = PIT_EXIT_U + 0.006;
+  const gapStart = PIT_ENTRY_U - 0.004;
+  const gapEnd = PIT_EXIT_U + 0.004;
   const arcLen = 1 - (gapEnd - gapStart);
-  const rightRailSteps = 140;
+  const rightRailSteps = 220;
   for (let k = 0; k <= rightRailSteps; k++) {
     const u = (gapEnd + (k / rightRailSteps) * arcLen) % 1;
     curve.getPointAt(u, pt);
@@ -488,8 +489,8 @@ export function buildJourneyRoadGeometries(
   // Closed left guardrail, open right guardrail (clean fork gaps for Pit Entry & Pit Exit)
   const barrierLeftCurve = new THREE.CatmullRomCurve3(barrierLeftPts, true);
   const barrierRightCurve = new THREE.CatmullRomCurve3(barrierRightPts, false);
-  const barrierLeftGeo = new THREE.TubeGeometry(barrierLeftCurve, 320, 0.085, 8, true);
-  const barrierRightGeo = new THREE.TubeGeometry(barrierRightCurve, 280, 0.085, 8, false);
+  const barrierLeftGeo = new THREE.TubeGeometry(barrierLeftCurve, 380, 0.085, 8, true);
+  const barrierRightGeo = new THREE.TubeGeometry(barrierRightCurve, 340, 0.085, 8, false);
 
   // Build C-shaped side Pit Lane asphalt, yellow blend stripe, and separating FIA Pit Wall
   const activePitCurve = pitCurve ?? createPitLaneCurve(curve);
@@ -564,10 +565,10 @@ export function buildJourneyRoadGeometries(
   const pitWallCurve = new THREE.CatmullRomCurve3(pitWallPts, false);
   const pitWallGeo = new THREE.TubeGeometry(pitWallCurve, 64, 0.22, 6, false);
 
-  // Unified 720m x 720m Heightfield Terrain Mesh covering main track + C-shaped Pit Lane
-  const terrainGeo = new THREE.PlaneGeometry(720, 720, 168, 168);
+  // Unified 1160m x 1160m Heightfield Terrain Mesh covering 1.52km track + C-shaped Pit Lane
+  const terrainGeo = new THREE.PlaneGeometry(1160, 1160, terrainSegs, terrainSegs);
   terrainGeo.rotateX(-Math.PI / 2);
-  terrainGeo.translate(0, 0, -96);
+  terrainGeo.translate(-52, 0, -32);
   const sampleHeight = buildTerrainSampler(curve, activePitCurve);
   const posAttr = terrainGeo.getAttribute('position') as THREE.BufferAttribute;
   const roadDistCache = new Float32Array(posAttr.count);

@@ -22,24 +22,41 @@ import {
   AlertTriangle,
   Flag,
   Clock,
+  Sun,
+  Sunrise,
+  Sunset,
+  Moon,
+  Check,
   Play,
   Rewind,
-  HelpCircle,
-  Compass,
-  Gauge,
 } from 'lucide-react';
 import { ProjectItem } from '../data/projects';
 import { getDeviceProfile } from '../utils/deviceTier';
 import {
   IndiaAtmosphere,
+  IndiaDayPhase,
   IndiaWeatherState,
+  TIME_OF_DAY_PRESETS,
+  TimeOfDayPresetId,
   computeIndiaAtmosphere,
   fetchLiveIndiaWeather,
   getFallbackIndiaWeather,
-  getIndiaTimeSnapshot,
+  getSystemTimeSnapshot,
 } from '../utils/indiaAtmosphere';
 import { WorldLandmarks } from './world/WorldLandmarks';
 import { F1Car, WHEEL_RADIUS } from './world/F1Car';
+import {
+  BRAIN_AERO_TOP_SPEED_MPS,
+  BRAIN_MAX_STEER_RAD,
+  BRAIN_WHEELBASE_M,
+  buildTrackLut,
+  createNeuralPilotState,
+  runNeuralPilotFrame,
+  updatePostStepTrackPose,
+  wrapAngleRad,
+} from './world/f1NeuralPilot';
+import { SpotlightTour } from './world/SpotlightTour';
+import { CircuitMinimap } from './world/CircuitMinimap';
 import { StationContentView } from './world/StationContentView';
 import { VictoryCelebration3D } from './world/VictoryCelebration3D';
 import { AKBrandEmblem } from './world/RoboticsF1Loader';
@@ -75,6 +92,21 @@ type SubmitSequencePhase =
   | 'crash_driving'
   | 'crashed';
 
+function DayPhaseIcon({
+  phase,
+  className = 'w-3.5 h-3.5 shrink-0',
+}: {
+  phase: IndiaDayPhase;
+  className?: string;
+}) {
+  if (phase === 'Dawn') return <Sunrise className={`${className} text-amber-400`} />;
+  if (phase === 'Morning' || phase === 'Noon' || phase === 'Afternoon') {
+    return <Sun className={`${className} text-amber-400`} />;
+  }
+  if (phase === 'Evening') return <Sunset className={`${className} text-orange-400`} />;
+  return <Moon className={`${className} text-sky-400`} />;
+}
+
 interface RailDriveInput {
   forward: boolean;
   backward: boolean;
@@ -109,9 +141,9 @@ function shortestLoopDelta(target: number, current: number): number {
   return d;
 }
 
-const NORMAL_MAX_MPS = 148 / 3.6; // ~120-150 km/h normal cruise (modulates by road curvature)
-const HYPER_MAX_MPS = 190 / 3.6;  // ~180-190 km/h top sprint / DRS speed on straights & skips
-const PIT_MAX_MPS = 80 / 3.6;     // 80 km/h FIA F1 Pit Lane speed limit!
+const NORMAL_MAX_MPS = BRAIN_AERO_TOP_SPEED_MPS; // Road-adaptive F1 speed (no artificial limit!)
+const HYPER_MAX_MPS = BRAIN_AERO_TOP_SPEED_MPS;  // Full aerodynamic terminal velocity (~353 km/h)
+const PIT_MAX_MPS = 80 / 3.6;                    // 80 km/h FIA F1 Pit Lane speed limit
 
 export type PitLaneGoal = 'none' | 'pit_stop' | 'pit_exit';
 
@@ -150,16 +182,22 @@ interface JourneySceneProps {
     isDocked: boolean,
     isActivelyBraking: boolean,
     inPitLane: boolean,
-    nearPitFork: boolean
+    nearPitFork: boolean,
+    carU: number,
+    carPitT: number
   ) => void;
   resetSignal: number;
   pitExitSignal?: number;
   paused: boolean;
   dustCapacity: number;
+  rainCount: number;
   starCount: number;
   shadowResolution: number;
   shadowsEnabled: boolean;
   loadSceneryProps: boolean;
+  lightweightCar: boolean;
+  envResolution: number;
+  telemetryIntervalSec: number;
   isDesktop: boolean;
   baseFov: number;
 }
@@ -186,24 +224,47 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
   pitExitSignal = 0,
   paused,
   dustCapacity,
+  rainCount,
   starCount,
   shadowResolution,
   shadowsEnabled,
   loadSceneryProps,
+  lightweightCar,
+  envResolution,
+  telemetryIntervalSec,
   isDesktop,
   baseFov,
 }) => {
-  const { camera } = useThree();
+  const { camera, gl } = useThree();
+  const slowFramesRef = useRef(0);
+  const dprDowngradedRef = useRef(false);
   const curveLength = useMemo(() => curve.getLength(), [curve]);
   const pitCurveLength = useMemo(() => pitCurve.getLength(), [pitCurve]);
   const sampleRacingLine = useMemo(() => buildRacingLineSampler(curve), [curve]);
+  const trackLut = useMemo(() => buildTrackLut(curve), [curve]);
+  const pilotRef = useRef(createNeuralPilotState());
+  const initPose = useMemo(() => {
+    const p = curve.getPointAt(STATIONS[0].u);
+    const t = curve.getTangentAt(STATIONS[0].u);
+    const rVec = new THREE.Vector3().crossVectors(t, UP_VEC).normalize();
+    return {
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      tx: t.x,
+      ty: t.y,
+      tz: t.z,
+      rx: rVec.x,
+      rz: rVec.z,
+      yaw: Math.atan2(-t.x, -t.z),
+    };
+  }, [curve]);
 
   const carGroupRef = useRef<THREE.Group>(null);
   const bodyChassisRef = useRef<THREE.Group>(null);
   const sunLightRef = useRef<THREE.DirectionalLight>(null);
   const dustMeshRef = useRef<THREE.InstancedMesh>(null);
   const rainMeshRef = useRef<THREE.InstancedMesh>(null);
-  const rainCount = isDesktop ? 150 : 75;
 
   const rainPool = useMemo<RainDrop[]>(
     () =>
@@ -223,6 +284,11 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
   const railRef = useRef({
     u: STATIONS[0].u,
     uVel: 0,
+    x: initPose.x,
+    z: initPose.z,
+    headingYaw: initPose.yaw,
+    steerFiltered: 0,
+    nearestIdx: Math.round(STATIONS[0].u * trackLut.n),
     inPitLane: false,
     pitT: PIT_BOX_T,
     pitSpeedMps: 0,
@@ -273,8 +339,14 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
   useEffect(() => {
     if (resetSignal === 0) return;
     const r = railRef.current;
+    const initIdx = Math.min(trackLut.n - 1, Math.max(0, Math.round(STATIONS[0].u * trackLut.n)));
     r.u = STATIONS[0].u;
     r.uVel = 0;
+    r.x = initPose.x;
+    r.z = initPose.z;
+    r.headingYaw = initPose.yaw;
+    r.steerFiltered = 0;
+    r.nearestIdx = initIdx;
     r.inPitLane = false;
     r.pitT = PIT_BOX_T;
     r.pitSpeedMps = 0;
@@ -284,19 +356,48 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     r.crashLateral = 0;
     r.longAccel = 0;
     r.isBrakingNow = true;
+    r.camInitialized = false;
     crashClockRef.current = 0;
     r.lastStation = 'about';
     currentURef.current = STATIONS[0].u;
     uTargetRef.current = null;
     travelDirRef.current = 0;
+    wheelDeltaRef.current = 0;
     targetSpeedMpsRef.current = NORMAL_MAX_MPS;
+    inputRef.current.forward = false;
+    inputRef.current.backward = false;
+
+    const pilot = pilotRef.current;
+    pilot.u = STATIONS[0].u;
+    pilot.y = initPose.y;
+    pilot.nearestIdx = initIdx;
+    pilot.latOffset = 0;
+    pilot.steerCmd = 0;
+    pilot.throttleCmd = 0;
+    pilot.brakeCmd = 1;
+    pilot.optimalSpeedMps = BRAIN_AERO_TOP_SPEED_MPS;
+    pilot.tx = initPose.tx;
+    pilot.ty = initPose.ty;
+    pilot.tz = initPose.tz;
+    pilot.rx = initPose.rx;
+    pilot.rz = initPose.rz;
+    pilot.roadYaw = initPose.yaw;
+    pilot.raysNorm.fill(1);
+
+    if (carGroupRef.current) {
+      carGroupRef.current.position.set(initPose.x, initPose.y, initPose.z);
+      carGroupRef.current.rotation.set(0, initPose.yaw, 0);
+    }
     if (bodyChassisRef.current) {
       bodyChassisRef.current.rotation.set(0, 0, 0);
       bodyChassisRef.current.position.y = 0;
     }
+    if (flKnuckleRef.current) flKnuckleRef.current.rotation.y = 0;
+    if (frKnuckleRef.current) frKnuckleRef.current.rotation.y = 0;
+
     onStationChange('about');
-    onTelemetryUpdate(0, 2, true, true, false, false);
-  }, [resetSignal, pitLaneGoalRef, currentURef, uTargetRef, travelDirRef, targetSpeedMpsRef, onStationChange, onTelemetryUpdate]);
+    onTelemetryUpdate(0, Math.round(STATIONS[0].u * 100), true, true, false, false, STATIONS[0].u, 0);
+  }, [resetSignal, initPose, trackLut.n, pitLaneGoalRef, currentURef, uTargetRef, travelDirRef, wheelDeltaRef, targetSpeedMpsRef, inputRef, onStationChange, onTelemetryUpdate]);
 
   // Snap car right inside the Pit Stop Box on the side Pit Road whenever exiting Classic Website before pit-exit launch
   useEffect(() => {
@@ -320,12 +421,25 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     travelDirRef.current = 0;
     targetSpeedMpsRef.current = NORMAL_MAX_MPS;
     onStationChange('pitstop');
-    onTelemetryUpdate(0, Math.round(PIT_STOP_SPEC.u * 100), true, true, true, false);
+    onTelemetryUpdate(0, Math.round(PIT_STOP_SPEC.u * 100), true, true, true, false, PIT_STOP_SPEC.u, PIT_BOX_T);
   }, [pitExitSignal, pitLaneGoalRef, currentURef, uTargetRef, travelDirRef, targetSpeedMpsRef, onStationChange, onTelemetryUpdate]);
 
   useFrame((_state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     if (paused) return;
+
+    // Runtime adaptive DPR governor: downshifts pixel ratio once if low/integrated GPU sustains < 21 FPS
+    if (!dprDowngradedRef.current) {
+      if (rawDelta > 0.048) {
+        slowFramesRef.current += 1;
+        if (slowFramesRef.current >= 45) {
+          dprDowngradedRef.current = true;
+          gl.setPixelRatio(Math.min(1, window.devicePixelRatio || 1));
+        }
+      } else {
+        slowFramesRef.current = Math.max(0, slowFramesRef.current - 1);
+      }
+    }
     if (victoryActive) victoryClockRef.current += dt;
     if (crashPhase === 'crashed') crashClockRef.current += dt;
 
@@ -399,6 +513,12 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
         r.u = wrapUnit(PIT_EXIT_U + exitOvershootM / curveLength);
         r.uVel = r.pitSpeedMps / curveLength;
         currentURef.current = r.u;
+        curve.getPointAt(r.u, scratchPos);
+        curve.getTangentAt(r.u, scratchTan);
+        r.x = scratchPos.x;
+        r.z = scratchPos.z;
+        r.headingYaw = Math.atan2(-scratchTan.x, -scratchTan.z);
+        r.nearestIdx = Math.round(r.u * trackLut.n);
         if (pitLaneGoalRef.current === 'pit_exit') {
           const contactStation = STATIONS[STATIONS.length - 1];
           uTargetRef.current = contactStation.u;
@@ -411,12 +531,19 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
         r.inPitLane = false;
         r.u = wrapUnit(PIT_ENTRY_U - backOvershootM / curveLength);
         r.uVel = r.pitSpeedMps / curveLength;
+        curve.getPointAt(r.u, scratchPos);
+        curve.getTangentAt(r.u, scratchTan);
+        r.x = scratchPos.x;
+        r.z = scratchPos.z;
+        r.headingYaw = Math.atan2(-scratchTan.x, -scratchTan.z);
+        r.nearestIdx = Math.round(r.u * trackLut.n);
         pitLaneGoalRef.current = 'none';
       } else {
         r.pitT = Math.max(0.0, Math.min(1.0, r.pitT));
       }
     }
 
+    let usingFreeBrain = false;
     if (!r.inPitLane) {
       if (crashPhase === 'crashed') {
         uTargetRef.current = null;
@@ -427,6 +554,8 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
         r.isBrakingNow = true;
         r.crashSpin = THREE.MathUtils.lerp(r.crashSpin, 2.75, 1 - Math.exp(-7.5 * dt));
         r.crashLateral = THREE.MathUtils.lerp(r.crashLateral, 3.05, 1 - Math.exp(-8.5 * dt));
+        r.u = wrapUnit(r.u + r.uVel * dt);
+        currentURef.current = r.u;
       } else {
         if (Math.abs(wheelDeltaRef.current) > 0.0001) {
           const base = uTargetRef.current ?? r.u;
@@ -436,161 +565,270 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
           wheelDeltaRef.current = 0;
         }
 
-        const activeMaxMeters = targetSpeedMpsRef.current;
         const prevSpeedMps = r.uVel * curveLength;
         const currentSpeedAbs = Math.abs(prevSpeedMps);
+        const isReversingFlow =
+          travelDirRef.current === -1 ||
+          (input.backward && prevSpeedMps <= 0.8) ||
+          prevSpeedMps < -0.5;
 
-        const lookSign = r.uVel < -0.001 || (uTargetRef.current !== null && travelDirRef.current === -1) ? -1 : 1;
-        curve.getTangentAt(r.u, scratchTan);
-        curve.getTangentAt(wrapUnit(r.u + lookSign * 0.024), scratchTanMid);
-        curve.getTangentAt(wrapUnit(r.u + lookSign * 0.052), scratchTanFar);
-        const midAngle = scratchTan.angleTo(scratchTanMid);
-        const farAngle = scratchTanMid.angleTo(scratchTanFar);
-        const upcomingCornerSeverity = THREE.MathUtils.clamp(Math.max(midAngle, farAngle * 0.85) / 0.68, 0, 1);
+        if (!isReversingFlow) {
+          usingFreeBrain = true;
+          const isCompletelyParked =
+            uTargetRef.current === null &&
+            !input.forward &&
+            !input.backward &&
+            currentSpeedAbs < 0.05;
 
-        if (input.forward || input.backward) {
-          uTargetRef.current = null;
-          travelDirRef.current = 0;
-          targetSpeedMpsRef.current = NORMAL_MAX_MPS;
-          const dir = input.forward ? 1 : -1;
-          const launchRate =
-            currentSpeedAbs < 11.5 ? 13.0 : currentSpeedAbs < 32.0 ? 25.0 : 21.0;
-          const brakingReverse = (dir < 0 && prevSpeedMps > 1.2) || (dir > 0 && prevSpeedMps < -1.2);
-          const manualAccel = brakingReverse ? 38.0 : launchRate;
-          // Road-dependent pace: sprint up to ~185 km/h on flat straights, cruise ~120-148 km/h through bends
-          const straightSprintCap = upcomingCornerSeverity <= 0.09 ? HYPER_MAX_MPS * 0.97 : NORMAL_MAX_MPS;
-          const cornerCapMps =
-            dir > 0 && upcomingCornerSeverity > 0.14
-              ? Math.max(118 / 3.6, NORMAL_MAX_MPS * (1 - upcomingCornerSeverity * 0.24))
-              : dir > 0
-                ? straightSprintCap
-                : NORMAL_MAX_MPS * 0.45;
-          const nextSpeed = THREE.MathUtils.clamp(
-            prevSpeedMps + dir * manualAccel * dt,
-            -NORMAL_MAX_MPS * 0.45,
-            cornerCapMps
-          );
-          r.uVel = nextSpeed / curveLength;
-          r.longAccel = (nextSpeed - prevSpeedMps) / Math.max(0.001, dt);
-          r.isBrakingNow = brakingReverse || currentSpeedAbs < 1.1;
-        } else if (uTargetRef.current !== null) {
-          const rawShortest = shortestLoopDelta(uTargetRef.current, r.u);
-          const travelDir = travelDirRef.current;
-          let err: number;
-          if (travelDir === 1) {
-            const forwardArc = ((uTargetRef.current - r.u) % 1 + 1) % 1;
-            err = forwardArc <= 0.02 || forwardArc >= 0.992 ? rawShortest : forwardArc;
-          } else if (travelDir === -1) {
-            const backwardArc = ((r.u - uTargetRef.current) % 1 + 1) % 1;
-            err = backwardArc <= 0.02 || backwardArc >= 0.992 ? rawShortest : -backwardArc;
+          if (!isCompletelyParked) {
+            const pilot = runNeuralPilotFrame(
+              trackLut,
+              r.x,
+              r.z,
+              r.headingYaw,
+              Math.max(0, prevSpeedMps),
+              r.nearestIdx,
+              pilotRef.current
+            );
+            r.nearestIdx = pilot.nearestIdx;
+            r.u = pilot.u;
+            currentURef.current = r.u;
+
+            let nextSpeed = prevSpeedMps;
+            let dockBlendDist = -1;
+
+            if (input.forward || input.backward) {
+              uTargetRef.current = null;
+              travelDirRef.current = 0;
+              targetSpeedMpsRef.current = HYPER_MAX_MPS;
+              const dir = input.forward ? 1 : -1;
+              const drag = 0.0028 * prevSpeedMps * prevSpeedMps;
+              const enginePush = prevSpeedMps < 35.0 ? 28.0 : prevSpeedMps < 65.0 ? 24.0 : 19.0;
+              const brakingReverse = dir < 0 && prevSpeedMps > 1.2;
+              const manualAccel = brakingReverse ? -42.0 : enginePush - drag;
+              // Think automatically according to road & turns: no fixed limit, governed only by F1 corner grip!
+              const roadSafeCap = dir > 0 ? pilot.optimalSpeedMps : 18.0;
+              if (dir > 0 && prevSpeedMps > roadSafeCap + 1.2) {
+                const trailDecel = Math.min(prevSpeedMps - roadSafeCap, 36.0 * dt);
+                nextSpeed = Math.max(0, prevSpeedMps - trailDecel);
+                r.isBrakingNow = true;
+              } else {
+                nextSpeed = THREE.MathUtils.clamp(
+                  prevSpeedMps + dir * manualAccel * dt,
+                  0,
+                  roadSafeCap
+                );
+                r.isBrakingNow = brakingReverse || nextSpeed < 1.1;
+              }
+              r.longAccel = (nextSpeed - prevSpeedMps) / Math.max(0.001, dt);
+            } else if (uTargetRef.current !== null) {
+              const rawShortest = shortestLoopDelta(uTargetRef.current, r.u);
+              const forwardArc = ((uTargetRef.current - r.u) % 1 + 1) % 1;
+              const err =
+                forwardArc <= 0.02 || forwardArc >= 0.985 ? rawShortest : forwardArc;
+              const distMeters = Math.abs(err) * curveLength;
+              const justCrossed = forwardArc >= 0.982 && forwardArc <= 0.9999;
+
+              if ((distMeters < 1.35 && currentSpeedAbs < 3.2) || justCrossed) {
+                const finalU = uTargetRef.current;
+                curve.getPointAt(finalU, scratchPos);
+                curve.getTangentAt(finalU, scratchTan);
+                r.u = finalU;
+                currentURef.current = finalU;
+                r.x = scratchPos.x;
+                r.z = scratchPos.z;
+                r.headingYaw = Math.atan2(-scratchTan.x, -scratchTan.z);
+                updatePostStepTrackPose(trackLut, r.x, r.z, pilotRef.current);
+                r.nearestIdx = pilotRef.current.nearestIdx;
+                r.uVel = 0;
+                r.longAccel = 0;
+                r.isBrakingNow = true;
+                nextSpeed = 0;
+                uTargetRef.current = null;
+                travelDirRef.current = 0;
+                targetSpeedMpsRef.current = HYPER_MAX_MPS;
+              } else {
+                dockBlendDist = distMeters;
+                // Uncapped speed governed strictly by Neural Brain road/corner perception + F1 aero physics
+                const baseRoadMax = Math.min(HYPER_MAX_MPS, pilot.optimalSpeedMps);
+
+                const isEnteringPit =
+                  pitLaneGoalRef.current === 'pit_stop' &&
+                  uTargetRef.current !== null &&
+                  Math.abs(shortestLoopDelta(uTargetRef.current, PIT_ENTRY_U)) < 0.02;
+
+                let distanceCapMps = baseRoadMax;
+                let brakingZone = 0;
+                if (isEnteringPit) {
+                  if (distMeters <= 125.0) {
+                    const pitTaper = THREE.MathUtils.clamp(distMeters / 125.0, 0, 1);
+                    distanceCapMps = THREE.MathUtils.lerp(PIT_MAX_MPS * 0.96, baseRoadMax, pitTaper);
+                    brakingZone = prevSpeedMps > PIT_MAX_MPS ? 2 : 0;
+                  }
+                } else if (distMeters <= 12.0) {
+                  distanceCapMps =
+                    distMeters <= 0.55 ? 0 : Math.sqrt(2 * 20.0 * (distMeters - 0.45));
+                  brakingZone = 3;
+                } else if (distMeters <= 52.0) {
+                  distanceCapMps = Math.sqrt(2 * 26.0 * distMeters);
+                  brakingZone = 2;
+                } else if (distMeters <= 145.0) {
+                  const liftT = (distMeters - 52.0) / 93.0;
+                  const trailEntryMps = Math.sqrt(2 * 26.0 * 52.0);
+                  distanceCapMps = THREE.MathUtils.lerp(
+                    Math.min(baseRoadMax, trailEntryMps),
+                    baseRoadMax,
+                    liftT
+                  );
+                  brakingZone = 1;
+                }
+
+                const desiredSpeedAbs = Math.min(baseRoadMax, distanceCapMps);
+                const speedDiff = desiredSpeedAbs - prevSpeedMps;
+                if (speedDiff < -0.2) {
+                  const decelMps2 =
+                    brakingZone >= 3 ? 42.0 : brakingZone === 2 ? 34.0 : 24.0;
+                  const step = Math.min(Math.abs(speedDiff), decelMps2 * dt);
+                  nextSpeed = Math.max(0, prevSpeedMps - step);
+                  r.isBrakingNow = brakingZone >= 1 || Math.abs(speedDiff) > 1.8;
+                } else {
+                  const drag = 0.0028 * prevSpeedMps * prevSpeedMps;
+                  const enginePush =
+                    currentSpeedAbs < 35.0 ? 28.0 : currentSpeedAbs < 65.0 ? 24.0 : 19.0;
+                  const accelMps2 = Math.max(4.0, enginePush - drag);
+                  const step = Math.min(Math.max(0, speedDiff), accelMps2 * dt);
+                  nextSpeed = Math.min(HYPER_MAX_MPS, prevSpeedMps + step);
+                  r.isBrakingNow = pilot.brakeCmd > 0.28;
+                }
+                r.longAccel = (nextSpeed - prevSpeedMps) / Math.max(0.001, dt);
+              }
+            } else {
+              nextSpeed = prevSpeedMps * Math.exp(-2.8 * dt);
+              if (Math.abs(nextSpeed) < 0.35) nextSpeed = 0;
+              r.longAccel = (nextSpeed - prevSpeedMps) / Math.max(0.001, dt);
+              r.isBrakingNow = nextSpeed < 1.1;
+            }
+
+            nextSpeed = THREE.MathUtils.clamp(nextSpeed, 0, HYPER_MAX_MPS);
+            r.uVel = nextSpeed / curveLength;
+
+            // Smooth filtered AI Neural Pilot steering + strict barrier clearance clamp
+            r.steerFiltered +=
+              (pilot.steerCmd - r.steerFiltered) * (1 - Math.exp(-12.0 * dt));
+            const steerAngleRad =
+              THREE.MathUtils.clamp(r.steerFiltered, -1, 1) * BRAIN_MAX_STEER_RAD;
+            const avgSpd = 0.5 * (Math.max(0, prevSpeedMps) + nextSpeed);
+            if (avgSpd > 0.05) {
+              const yawRate = (avgSpd / BRAIN_WHEELBASE_M) * Math.tan(steerAngleRad);
+              const midYaw = wrapAngleRad(r.headingYaw + 0.5 * yawRate * dt);
+              r.headingYaw = wrapAngleRad(r.headingYaw + yawRate * dt);
+              r.x -= Math.sin(midYaw) * avgSpd * dt;
+              r.z -= Math.cos(midYaw) * avgSpd * dt;
+
+              // Strict lateral tarmac clamp (1.75m center + 0.95m half-car = 2.70m, well clear of 4.35m barrier)
+              const idxClamp = r.nearestIdx;
+              const dcx = r.x - trackLut.xs[idxClamp];
+              const dcz = r.z - trackLut.zs[idxClamp];
+              const latClamp = dcx * trackLut.rxs[idxClamp] + dcz * trackLut.rzs[idxClamp];
+              if (Math.abs(latClamp) > 1.75) {
+                const corr = Math.sign(latClamp) * 1.75 - latClamp;
+                r.x += trackLut.rxs[idxClamp] * corr;
+                r.z += trackLut.rzs[idxClamp] * corr;
+                const yawDiffClamp = wrapAngleRad(trackLut.yaws[idxClamp] - r.headingYaw);
+                r.headingYaw = wrapAngleRad(r.headingYaw + yawDiffClamp * 0.35);
+              }
+
+              // Final 4.2m precision docking assist onto painted station plate
+              if (dockBlendDist >= 0 && dockBlendDist < 4.2 && uTargetRef.current !== null) {
+                curve.getPointAt(uTargetRef.current, scratchPos);
+                curve.getTangentAt(uTargetRef.current, scratchTan);
+                const targetYaw = Math.atan2(-scratchTan.x, -scratchTan.z);
+                const dockW = (1 - dockBlendDist / 4.2) * (1 - Math.exp(-12 * dt));
+                const alongTarget =
+                  (r.x - scratchPos.x) * scratchTan.x + (r.z - scratchPos.z) * scratchTan.z;
+                const idealX = scratchPos.x + scratchTan.x * alongTarget;
+                const idealZ = scratchPos.z + scratchTan.z * alongTarget;
+                r.x = THREE.MathUtils.lerp(r.x, idealX, dockW);
+                r.z = THREE.MathUtils.lerp(r.z, idealZ, dockW);
+                r.headingYaw = wrapAngleRad(
+                  r.headingYaw + wrapAngleRad(targetYaw - r.headingYaw) * dockW
+                );
+              }
+
+              // Lightweight O(1) track projection after step (no second raycast!)
+              updatePostStepTrackPose(trackLut, r.x, r.z, pilotRef.current);
+              r.nearestIdx = pilotRef.current.nearestIdx;
+              r.u = pilotRef.current.u;
+              currentURef.current = r.u;
+            }
           } else {
-            err = rawShortest;
-          }
-          const absErr = Math.abs(err);
-          const distMeters = absErr * curveLength;
-          if (absErr < 0.0014 && Math.abs(r.uVel) < 0.015) {
-            r.u = uTargetRef.current;
             r.uVel = 0;
             r.longAccel = 0;
             r.isBrakingNow = true;
-            uTargetRef.current = null;
-            travelDirRef.current = 0;
-            targetSpeedMpsRef.current = NORMAL_MAX_MPS;
-          } else {
-            // Road-dependent F1 speed: ~180-190 km/h on clear straights, ~120-150 km/h through technical bends
-            const baseRoadMax =
-              activeMaxMeters > NORMAL_MAX_MPS + 5
-                ? activeMaxMeters
-                : upcomingCornerSeverity <= 0.08
-                  ? HYPER_MAX_MPS * 0.96
-                  : activeMaxMeters;
-            const cornerTargetMps =
-              upcomingCornerSeverity > 0.14
-                ? Math.max(118 / 3.6, baseRoadMax * (1 - upcomingCornerSeverity * 0.34))
-                : baseRoadMax;
-
-            // 2. Multi-stage progressive F1 braking ("before braking: slow, slow, slow, then brake")
-            // If heading into Pit Entry (pit_stop), taper smoothly to Pit Limit (80 km/h) instead of stopping!
-            const isEnteringPit =
-              pitLaneGoalRef.current === 'pit_stop' &&
-              uTargetRef.current !== null &&
-              Math.abs(shortestLoopDelta(uTargetRef.current, PIT_ENTRY_U)) < 0.02;
-
-            let distanceCapMps = cornerTargetMps;
-            let brakingZone = 0;
-            if (isEnteringPit) {
-              if (distMeters <= 75.0) {
-                const pitTaper = THREE.MathUtils.clamp(distMeters / 75.0, 0, 1);
-                distanceCapMps = THREE.MathUtils.lerp(PIT_MAX_MPS * 0.96, cornerTargetMps, pitTaper);
-                brakingZone = prevSpeedMps > PIT_MAX_MPS ? 2 : 0;
-              }
-            } else if (distMeters <= 8.0) {
-              distanceCapMps = Math.max(1.8, Math.sqrt(2 * 14.0 * Math.max(0.25, distMeters)));
-              brakingZone = 3;
-            } else if (distMeters <= 28.0) {
-              distanceCapMps = Math.sqrt(2 * 21.5 * Math.max(0.5, distMeters));
-              brakingZone = 2;
-            } else if (distMeters <= 62.0) {
-              const liftT = (distMeters - 28.0) / 34.0;
-              const trailEntryMps = Math.sqrt(2 * 21.5 * 28.0);
-              distanceCapMps = THREE.MathUtils.lerp(
-                Math.min(cornerTargetMps, trailEntryMps),
-                cornerTargetMps,
-                liftT
-              );
-              brakingZone = 1;
-            }
-
-            const desiredSpeedAbs = Math.min(cornerTargetMps, distanceCapMps);
-            const dirSignErr = Math.sign(err);
-            const desiredSpeedSigned = dirSignErr * desiredSpeedAbs;
-
-            let nextSpeed = prevSpeedMps;
-            const speedDiff = desiredSpeedSigned - prevSpeedMps;
-            const isDecelerating =
-              (dirSignErr > 0 && speedDiff < -0.25) || (dirSignErr < 0 && speedDiff > 0.25);
-
-            if (isDecelerating) {
-              const decelMps2 =
-                brakingZone >= 3 ? 32.0 : brakingZone === 2 ? 21.5 : 11.5;
-              const step = Math.min(Math.abs(speedDiff), decelMps2 * dt);
-              nextSpeed = prevSpeedMps + Math.sign(speedDiff) * step;
-              r.isBrakingNow = brakingZone >= 2 || Math.abs(speedDiff) > 2.2;
-            } else {
-              const overdriveBoost = activeMaxMeters > NORMAL_MAX_MPS + 5 ? 1.24 : 1.0;
-              const accelMps2 =
-                (currentSpeedAbs < 11.5
-                  ? 13.0
-                  : currentSpeedAbs < 32.0
-                    ? 25.0
-                    : 21.5) * overdriveBoost;
-              const step = Math.min(Math.abs(speedDiff), accelMps2 * dt);
-              nextSpeed = prevSpeedMps + Math.sign(speedDiff) * step;
-              r.isBrakingNow = false;
-            }
-
-            const speedEnvelopeMax = Math.max(activeMaxMeters, HYPER_MAX_MPS);
-            const cappedUVel = THREE.MathUtils.clamp(
-              nextSpeed / curveLength,
-              -speedEnvelopeMax / curveLength,
-              speedEnvelopeMax / curveLength
-            );
-            r.uVel = cappedUVel;
-            r.longAccel = (cappedUVel * curveLength - prevSpeedMps) / Math.max(0.001, dt);
+            updatePostStepTrackPose(trackLut, r.x, r.z, pilotRef.current);
+            r.nearestIdx = pilotRef.current.nearestIdx;
+            r.u = pilotRef.current.u;
+            currentURef.current = r.u;
           }
         } else {
-          const nextSpeed = prevSpeedMps * Math.exp(-2.6 * dt);
-          r.uVel = Math.abs(nextSpeed) < 0.35 ? 0 : nextSpeed / curveLength;
-          r.longAccel = (r.uVel * curveLength - prevSpeedMps) / Math.max(0.001, dt);
-          r.isBrakingNow = Math.abs(r.uVel * curveLength) < 1.1;
-        }
-        if (Math.abs(r.uVel) > HYPER_MAX_MPS / curveLength) {
-          r.uVel = Math.sign(r.uVel) * (HYPER_MAX_MPS / curveLength);
+          // Smooth reverse 1-station step or manual reverse, continuously synced back to (x, z, headingYaw)
+          const lookSign = -1;
+          curve.getTangentAt(r.u, scratchTan);
+          curve.getTangentAt(wrapUnit(r.u + lookSign * 0.024), scratchTanMid);
+          curve.getTangentAt(wrapUnit(r.u + lookSign * 0.052), scratchTanFar);
+          const midAngle = scratchTan.angleTo(scratchTanMid);
+          const farAngle = scratchTanMid.angleTo(scratchTanFar);
+          const upcomingCornerSeverity = THREE.MathUtils.clamp(
+            Math.max(midAngle, farAngle * 0.85) / 0.68,
+            0,
+            1
+          );
+          const lookBack = true;
+          if (input.backward && !input.forward) {
+            uTargetRef.current = null;
+            travelDirRef.current = 0;
+            const revCap = -NORMAL_MAX_MPS * 0.45;
+            const nextSpd = THREE.MathUtils.clamp(prevSpeedMps - 22.0 * dt, revCap, HYPER_MAX_MPS);
+            r.uVel = nextSpd / curveLength;
+            r.longAccel = (nextSpd - prevSpeedMps) / Math.max(0.001, dt);
+            r.isBrakingNow = true;
+          } else if (uTargetRef.current !== null && lookBack) {
+            const rawShortest = shortestLoopDelta(uTargetRef.current, r.u);
+            const backwardArc = ((r.u - uTargetRef.current) % 1 + 1) % 1;
+            const err =
+              backwardArc <= 0.02 || backwardArc >= 0.992 ? rawShortest : -backwardArc;
+            const distMeters = Math.abs(err) * curveLength;
+            if (Math.abs(err) < 0.0014 && Math.abs(r.uVel) < 0.015) {
+              r.u = uTargetRef.current;
+              r.uVel = 0;
+              r.longAccel = 0;
+              r.isBrakingNow = true;
+              uTargetRef.current = null;
+              travelDirRef.current = 0;
+            } else {
+              const cap = Math.min(
+                NORMAL_MAX_MPS * (1 - upcomingCornerSeverity * 0.3),
+                distMeters < 28 ? Math.sqrt(2 * 20 * Math.max(0.4, distMeters)) : NORMAL_MAX_MPS
+              );
+              const desired = -cap;
+              const diff = desired - prevSpeedMps;
+              const step = Math.min(Math.abs(diff), 20.0 * dt);
+              const nextSpd = prevSpeedMps + Math.sign(diff) * step;
+              r.uVel = nextSpd / curveLength;
+              r.longAccel = (nextSpd - prevSpeedMps) / Math.max(0.001, dt);
+              r.isBrakingNow = distMeters < 14;
+            }
+          }
+          r.u = wrapUnit(r.u + r.uVel * dt);
+          currentURef.current = r.u;
+          curve.getPointAt(r.u, scratchPos);
+          curve.getTangentAt(r.u, scratchTan);
+          r.x = scratchPos.x;
+          r.z = scratchPos.z;
+          r.headingYaw = Math.atan2(-scratchTan.x, -scratchTan.z);
+          r.nearestIdx = Math.round(r.u * trackLut.n);
         }
       }
-
-      r.u = wrapUnit(r.u + r.uVel * dt);
-      currentURef.current = r.u;
 
       // Zero-jerk arc-length continuous branch onto tangent-locked Pit Lane at PIT_ENTRY_U
       if (
@@ -609,7 +847,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
       }
 
       // Trigger barrier crash while approaching About Station after failed message transmission
-      if (crashPhase === 'approaching' && r.u >= 0.948 && r.u < 0.992) {
+      if (crashPhase === 'approaching' && r.u >= 0.004 && r.u < 0.045) {
         onTriggerCrash();
       }
     }
@@ -623,6 +861,15 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
       activeOffset = 0;
       r.u = PIT_ENTRY_U + (PIT_EXIT_U - PIT_ENTRY_U) * r.pitT;
       currentURef.current = r.u;
+    } else if (usingFreeBrain) {
+      const pilot = pilotRef.current;
+      scratchPos.set(r.x, pilot.y, r.z);
+      scratchTan.set(pilot.tx, pilot.ty, pilot.tz);
+      const lookU = wrapUnit(r.u + 9.0 / curveLength);
+      curve.getTangentAt(lookU, scratchTanAhead);
+      signedSpeedMeters = r.uVel * curveLength;
+      activeOffset = 0;
+      activeHeadingDelta = 0;
     } else {
       curve.getPointAt(r.u, scratchPos);
       curve.getTangentAt(r.u, scratchTan);
@@ -637,12 +884,11 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     scratchRight.crossVectors(scratchTan, UP_VEC).normalize();
     const speedMag = Math.abs(signedSpeedMeters);
 
-    // Strictly grip track centerline/line on normal roads; drift ONLY on main-track tight turns (>= 0.24) at high speed (>= 115 km/h)!
     const turnSigned =
       (scratchTanAhead.x - scratchTan.x) * scratchRight.x +
       (scratchTanAhead.z - scratchTan.z) * scratchRight.z;
     const absTurn = Math.abs(turnSigned);
-    const isHighSpeed = !r.inPitLane && speedMag >= 38.0; // >= ~137 km/h high-speed corner drift
+    const isHighSpeed = !r.inPitLane && speedMag >= 38.0;
     const sharpExcess = isHighSpeed ? Math.max(0, absTurn - 0.24) : 0;
     const speedFactor = isHighSpeed ? Math.min(1.25, (speedMag - 34.0) / 18.0) : 0;
     const dirSign = signedSpeedMeters >= 0 ? 1 : 0;
@@ -653,27 +899,34 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     );
     r.driftSlip += (targetDriftSlip - r.driftSlip) * (1 - Math.exp(-9.5 * dt));
 
-    const yaw = Math.atan2(-scratchTan.x, -scratchTan.z);
+    const yaw = usingFreeBrain ? r.headingYaw : Math.atan2(-scratchTan.x, -scratchTan.z);
     const slopePitch = Math.asin(Math.max(-0.5, Math.min(0.5, scratchTan.y)));
     const isDrifting = Math.abs(r.driftSlip) > 0.04 && speedMag > 11.0;
     const isCrashing = crashPhase === 'crashed';
 
-    const trackOffset = isCrashing
-      ? THREE.MathUtils.clamp(activeOffset + r.crashLateral, -3.2, 3.25)
-      : THREE.MathUtils.clamp(activeOffset - Math.sin(r.driftSlip) * 0.45, -2.1, 2.1);
+    const trackOffset = usingFreeBrain
+      ? 0
+      : isCrashing
+        ? THREE.MathUtils.clamp(activeOffset + r.crashLateral, -3.2, 3.25)
+        : THREE.MathUtils.clamp(activeOffset - Math.sin(r.driftSlip) * 0.45, -2.1, 2.1);
 
     r.wheelSpin -= (signedSpeedMeters * dt) / WHEEL_RADIUS;
     r.distanceTravelled += speedMag * dt;
 
     if (carGroupRef.current) {
-      carGroupRef.current.position
-        .copy(scratchPos)
-        .addScaledVector(scratchRight, trackOffset);
-      carGroupRef.current.rotation.set(
-        0,
-        yaw - activeHeadingDelta * 0.72 - r.driftSlip - r.crashSpin,
-        0
-      );
+      if (usingFreeBrain && !isCrashing) {
+        carGroupRef.current.position.set(r.x, scratchPos.y, r.z);
+        carGroupRef.current.rotation.set(0, r.headingYaw - r.driftSlip, 0);
+      } else {
+        carGroupRef.current.position
+          .copy(scratchPos)
+          .addScaledVector(scratchRight, trackOffset);
+        carGroupRef.current.rotation.set(
+          0,
+          yaw - activeHeadingDelta * 0.72 - r.driftSlip - r.crashSpin,
+          0
+        );
+      }
     }
 
     if (bodyChassisRef.current) {
@@ -754,7 +1007,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
       }
     } else {
       for (let i = 0; i < STATIONS.length; i++) {
-        if (Math.abs(shortestLoopDelta(STATIONS[i].u, r.u)) < 0.026) {
+        if (Math.abs(shortestLoopDelta(STATIONS[i].u, r.u)) < 0.018) {
           matchedStation = STATIONS[i].id;
           break;
         }
@@ -893,12 +1146,23 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     }
 
     r.telemetryClock += dt;
-    if (r.telemetryClock >= 0.05) {
+    if (r.telemetryClock >= telemetryIntervalSec) {
       r.telemetryClock = 0;
       const pct = Math.max(0, Math.min(100, Math.round(r.u * 100)));
-      const kmh = Math.min(190, Math.round(Math.abs(signedSpeedMeters) * 3.6));
+      const kmh = Math.round(Math.abs(signedSpeedMeters) * 3.6);
       const nearFork = !r.inPitLane && r.u >= PIT_ENTRY_U - 0.048 && r.u <= PIT_ENTRY_U + 0.004;
-      onTelemetryUpdate(kmh, pct, isDockedAtStop, r.isBrakingNow, r.inPitLane, nearFork);
+      const quantU = Math.round(r.u * 400) / 400;
+      const quantPitT = Math.round(r.pitT * 100) / 100;
+      onTelemetryUpdate(
+        kmh,
+        pct,
+        isDockedAtStop,
+        r.isBrakingNow,
+        r.inPitLane,
+        nearFork,
+        quantU,
+        quantPitT
+      );
     }
   });
 
@@ -939,7 +1203,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
             <Stars
               radius={190}
               depth={90}
-              count={Math.max(starCount, 1400)}
+              count={starCount}
               factor={4.0}
               saturation={0.25}
               fade
@@ -960,7 +1224,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
       )}
 
       {/* Stable neutral studio IBL environment */}
-      <Environment resolution={128} frames={1}>
+      <Environment resolution={envResolution} frames={1}>
         <Lightformer
           form="rect"
           intensity={1.85}
@@ -1042,6 +1306,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
         wheelSpinRefs={wheelSpinRefs}
         isBraking={isBraking}
         isNight={atmosphere.lightsOn}
+        lightweightCar={lightweightCar}
       />
 
       <VictoryCelebration3D
@@ -1135,11 +1400,13 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
   const [sectorMenuOpen, setSectorMenuOpen] = useState<boolean>(false);
-  const [showHowToUse, setShowHowToUse] = useState<boolean>(false);
-  const [showQuickHint, setShowQuickHint] = useState<boolean>(true);
-  const [indiaTime, setIndiaTime] = useState(() => getIndiaTimeSnapshot());
+  const [timeMenuOpen, setTimeMenuOpen] = useState<boolean>(false);
+  const [timePreset, setTimePreset] = useState<TimeOfDayPresetId>('auto');
+  const timeMenuRef = useRef<HTMLDivElement | null>(null);
+  const [showTour, setShowTour] = useState<boolean>(false);
+  const [systemTime, setSystemTime] = useState(() => getSystemTimeSnapshot());
   const [indiaWeather, setIndiaWeather] = useState<IndiaWeatherState>(() =>
-    getFallbackIndiaWeather(indiaTime.month, indiaTime.decimalHour)
+    getFallbackIndiaWeather(systemTime.month, systemTime.decimalHour)
   );
   const [telemetry, setTelemetry] = useState({
     speedKmh: 0,
@@ -1148,6 +1415,8 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     isBraking: true,
     inPitLane: false,
     nearPitFork: false,
+    carU: STATIONS[0].u,
+    carPitT: 0,
   });
   const [pitArmedUi, setPitArmedUi] = useState(false);
   const [victory, setVictory] = useState<{ phase: SubmitSequencePhase; senderName: string }>({
@@ -1168,6 +1437,15 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   });
   const glReadyRef = useRef(false);
   const bootCompletedRef = useRef(false);
+  const glCleanupRef = useRef<(() => void) | null>(null);
+  const [webglLost, setWebglLost] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      glCleanupRef.current?.();
+      glCleanupRef.current = null;
+    };
+  }, []);
 
   const handleSceneBootSnapshot = useCallback((snap: BootSnapshot) => {
     bootTargetRef.current = snap;
@@ -1196,11 +1474,27 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         bootCompletedRef.current = true;
         window.clearInterval(tick);
         onSceneReady?.();
+        try {
+          if (window.localStorage.getItem('ak_f1_tour_seen') !== '1') {
+            window.setTimeout(() => setShowTour(true), 850);
+          }
+        } catch {
+          // Ignore storage restrictions in private browsing
+        }
       }
     }, 80);
 
     return () => window.clearInterval(tick);
   }, [onSceneReady]);
+
+  const handleCloseTour = useCallback(() => {
+    setShowTour(false);
+    try {
+      window.localStorage.setItem('ak_f1_tour_seen', '1');
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, []);
 
   const [isTabVisible, setIsTabVisible] = useState(
     typeof document !== 'undefined' ? !document.hidden : true
@@ -1216,14 +1510,51 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   }, []);
 
   useEffect(() => {
-    const id = window.setInterval(() => setIndiaTime(getIndiaTimeSnapshot()), 30000);
-    return () => window.clearInterval(id);
+    const syncSystemClock = () => {
+      const next = getSystemTimeSnapshot();
+      setSystemTime((prev) =>
+        prev.formatted === next.formatted &&
+        Math.floor(prev.decimalHour * 60) === Math.floor(next.decimalHour * 60) &&
+        prev.month === next.month
+          ? prev
+          : next
+      );
+    };
+    const onVisibility = () => {
+      if (!document.hidden) syncSystemClock();
+    };
+    const id = window.setInterval(syncSystemClock, 2000);
+    window.addEventListener('focus', syncSystemClock);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', syncSystemClock);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!timeMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (timeMenuRef.current && !timeMenuRef.current.contains(e.target as Node)) {
+        setTimeMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTimeMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [timeMenuOpen]);
 
   useEffect(() => {
     let active = true;
     const loadWeather = () => {
-      const snap = getIndiaTimeSnapshot();
+      const snap = getSystemTimeSnapshot();
       void fetchLiveIndiaWeather(snap.month, snap.decimalHour).then((w) => {
         if (active) setIndiaWeather(w);
       });
@@ -1236,13 +1567,26 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     };
   }, []);
 
+  const activePreset = useMemo(
+    () => TIME_OF_DAY_PRESETS.find((p) => p.id === timePreset) ?? null,
+    [timePreset]
+  );
+
+  const effectiveTime = useMemo(
+    () => (activePreset ? getSystemTimeSnapshot(activePreset.decimalHour) : systemTime),
+    [activePreset, systemTime]
+  );
+
   const atmosphere = useMemo(
-    () => computeIndiaAtmosphere(indiaTime, indiaWeather),
-    [indiaTime, indiaWeather]
+    () => computeIndiaAtmosphere(effectiveTime, indiaWeather),
+    [effectiveTime, indiaWeather]
   );
   const isNight = !atmosphere.isDaylightUI;
 
-  const inputRef = useRef<RailDriveInput>({ forward: false, backward: false });
+  const inputRef = useRef<RailDriveInput>({
+    forward: false,
+    backward: false,
+  });
   const uTargetRef = useRef<number | null>(null);
   const travelDirRef = useRef<1 | -1 | 0>(0);
   const currentURef = useRef<number>(STATIONS[0].u);
@@ -1266,7 +1610,6 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       if (pressed) {
         clearVictoryTimers();
         setSectorMenuOpen(false);
-        setShowQuickHint(false);
         setVictory((v) => (v.phase !== 'idle' ? { phase: 'idle', senderName: '' } : v));
       }
       inputRef.current[key] = pressed;
@@ -1303,7 +1646,9 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       isDocked: boolean,
       isActivelyBraking: boolean,
       inPitLane: boolean,
-      nearPitFork: boolean
+      nearPitFork: boolean,
+      carU: number,
+      carPitT: number
     ) => {
       setTelemetry((prev) =>
         prev.speedKmh === speedKmh &&
@@ -1311,9 +1656,20 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         prev.isDocked === isDocked &&
         prev.isBraking === isActivelyBraking &&
         prev.inPitLane === inPitLane &&
-        prev.nearPitFork === nearPitFork
+        prev.nearPitFork === nearPitFork &&
+        prev.carU === carU &&
+        prev.carPitT === carPitT
           ? prev
-          : { speedKmh, lapPct, isDocked, isBraking: isActivelyBraking, inPitLane, nearPitFork }
+          : {
+              speedKmh,
+              lapPct,
+              isDocked,
+              isBraking: isActivelyBraking,
+              inPitLane,
+              nearPitFork,
+              carU,
+              carPitT,
+            }
       );
       if (!nearPitFork && pitLaneGoalRef.current !== 'pit_stop') {
         setPitArmedUi(false);
@@ -1370,8 +1726,6 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       }
       setSectorMenuOpen(false);
       setIsExpanded(false);
-      setShowHowToUse(false);
-      setShowQuickHint(false);
       setLeftTvMinimized(false);
       setMobileSheetMinimized(false);
       uTargetRef.current = station.u;
@@ -1382,8 +1736,6 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   // Trigger Pit Stop: if already parked inside Pit Box on side road, open Classic Website right away;
   // otherwise drive to PIT_ENTRY_U, peel RIGHT into the C-shaped Pit Lane, park in Pit Box, and open Classic Website.
   const handleTriggerClassicPitStop = useCallback(() => {
-    setShowHowToUse(false);
-    setShowQuickHint(false);
     if (activeStationId === 'pitstop' && telemetry.isDocked) {
       pendingPitEnterRef.current = false;
       onEnterPitStop?.();
@@ -1512,11 +1864,17 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
 
   const handleReset = useCallback(() => {
     clearVictoryTimers();
+    pendingPitEnterRef.current = false;
+    pitLaneGoalRef.current = 'none';
+    setPitArmedUi(false);
+    inputRef.current.forward = false;
+    inputRef.current.backward = false;
+    wheelDeltaRef.current = 0;
+    currentURef.current = STATIONS[0].u;
     setResetSignal((n) => n + 1);
     setVictory({ phase: 'idle', senderName: '' });
     setSectorMenuOpen(false);
     setIsExpanded(false);
-    setShowHowToUse(false);
     setLeftTvMinimized(false);
     setMobileSheetMinimized(!isDesktop);
   }, [clearVictoryTimers, isDesktop]);
@@ -1532,13 +1890,12 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
 
   const handleWheel = useCallback(
     (e: React.WheelEvent<HTMLDivElement>) => {
-      if (isModalOpen || isExpanded || showHowToUse) return;
+      if (isModalOpen || isExpanded || showTour) return;
       const target = e.target as HTMLElement;
       if (target.closest('[data-tv-console]')) return;
-      setShowQuickHint(false);
       wheelDeltaRef.current += e.deltaY > 0 ? 0.018 : -0.018;
     },
-    [isModalOpen, isExpanded, showHowToUse]
+    [isModalOpen, isExpanded, showTour]
   );
 
   useEffect(() => {
@@ -1562,7 +1919,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isModalOpen) return;
+      if (isModalOpen || showTour) return;
       const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
       if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
         if (e.key === 'Escape') (document.activeElement as HTMLElement).blur();
@@ -1571,24 +1928,13 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
 
       const k = e.key.toLowerCase();
       if (e.key === 'Escape') {
-        if (showHowToUse) {
-          e.preventDefault();
-          setShowHowToUse(false);
-          return;
-        }
         if (isExpanded) {
           e.preventDefault();
           setIsExpanded(false);
         }
         return;
       }
-      if (e.key === '?' || k === 'h') {
-        e.preventDefault();
-        setShowHowToUse((o) => !o);
-        setShowQuickHint(false);
-        return;
-      }
-      if (e.key === 'Enter' && activeStationId && !isExpanded && !showHowToUse) {
+      if (e.key === 'Enter' && activeStationId && !isExpanded) {
         e.preventDefault();
         setIsExpanded(true);
         return;
@@ -1606,23 +1952,19 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
           return;
         }
       }
-      if (e.key === 'ArrowRight' || k === 'd') {
+      if (e.key === 'ArrowRight') {
         e.preventDefault();
         stepStation(1);
-      } else if (e.key === 'ArrowLeft' || k === 'a') {
+      } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         stepStation(-1);
       } else if (k === 'w' || e.key === 'ArrowUp') {
         e.preventDefault();
         setIsExpanded(false);
-        setShowHowToUse(false);
-        setShowQuickHint(false);
         inputRef.current.forward = true;
       } else if (k === 's' || e.key === 'ArrowDown') {
         e.preventDefault();
         setIsExpanded(false);
-        setShowHowToUse(false);
-        setShowQuickHint(false);
         inputRef.current.backward = true;
       }
     };
@@ -1634,7 +1976,10 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     };
 
     const clearAll = () => {
-      inputRef.current = { forward: false, backward: false };
+      inputRef.current = {
+        forward: false,
+        backward: false,
+      };
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -1645,7 +1990,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', clearAll);
     };
-  }, [isOpen, isModalOpen, isExpanded, showHowToUse, activeStationId, handleReset, goToStation, stepStation]);
+  }, [isOpen, isModalOpen, showTour, isExpanded, activeStationId, handleReset, goToStation, stepStation]);
 
   const activeStation = useMemo(
     () => [...STATIONS, PIT_STOP_SPEC].find((s) => s.id === activeStationId) ?? null,
@@ -1664,8 +2009,6 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         : STATIONS[1];
 
   const shouldRender = isOpen && isTabVisible && !isModalOpen;
-  const shadowsEnabled = profile.tier !== 'low' && profile.networkTier !== 'slow';
-  const shadowResolution = profile.tier === 'high' ? 2048 : 1024;
   const ActiveIcon = activeStation ? STATION_ICONS[activeStation.id] : null;
   const baseFov = isDesktop ? 42 : 54;
   const showLeftTvConsole =
@@ -1721,11 +2064,26 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       aria-label="Arth Kadiya 3D F1 Circuit Portfolio"
     >
       <Canvas
-        shadows={shadowsEnabled}
+        shadows={profile.shadowsEnabled}
         dpr={profile.dpr}
         frameloop={shouldRender ? 'always' : 'demand'}
-        onCreated={() => {
+        onCreated={({ gl }) => {
           glReadyRef.current = true;
+          glCleanupRef.current?.();
+          const canvasEl = gl.domElement;
+          const handleLost = (ev: Event) => {
+            ev.preventDefault();
+            setWebglLost(true);
+          };
+          const handleRestored = () => {
+            setWebglLost(false);
+          };
+          canvasEl.addEventListener('webglcontextlost', handleLost);
+          canvasEl.addEventListener('webglcontextrestored', handleRestored);
+          glCleanupRef.current = () => {
+            canvasEl.removeEventListener('webglcontextlost', handleLost);
+            canvasEl.removeEventListener('webglcontextrestored', handleRestored);
+          };
         }}
         camera={{
           position: [2.35, 2.9, -8.4],
@@ -1734,7 +2092,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
           far: 580,
         }}
         gl={{
-          antialias: profile.tier !== 'low' && profile.networkTier !== 'slow',
+          antialias: profile.antialias,
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.14,
           powerPreference: profile.tier === 'low' ? 'low-power' : 'high-performance',
@@ -1769,21 +2127,56 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
           resetSignal={resetSignal}
           pitExitSignal={pitExitSignal}
           paused={!shouldRender}
-          dustCapacity={profile.tier === 'low' || profile.networkTier === 'slow' ? 24 : 72}
+          dustCapacity={profile.dustCapacity}
+          rainCount={profile.rainCount}
           starCount={profile.starCount}
-          shadowResolution={shadowResolution}
-          shadowsEnabled={shadowsEnabled}
+          shadowResolution={profile.shadowResolution}
+          shadowsEnabled={profile.shadowsEnabled}
           loadSceneryProps={profile.loadSceneryProps}
+          lightweightCar={!profile.loadHeroGlb}
+          envResolution={profile.envResolution}
+          telemetryIntervalSec={profile.telemetryIntervalSec}
           isDesktop={isDesktop}
           baseFov={baseFov}
         />
       </Canvas>
 
+      {webglLost && (
+        <div className="fixed inset-0 z-[100] bg-[#07090d]/92 backdrop-blur-md flex items-center justify-center p-4">
+          <div
+            style={sheetStyle}
+            className={`max-w-sm w-full rounded-2xl p-5 text-center space-y-3 ${revealSheetCls}`}
+          >
+            <p className="text-[14px] font-semibold">3D Graphics Context Paused</p>
+            <p className={`text-[12px] leading-relaxed ${subtleText}`}>
+              Your browser reclaimed GPU memory for this tab. Switch to the lightweight Classic
+              Portfolio view or reload to restore 3D mode.
+            </p>
+            <div className="flex items-center justify-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => onEnterPitStop?.()}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[12px] font-semibold"
+              >
+                Open Classic View
+              </button>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className={`px-3.5 py-2 rounded-xl text-[12px] font-semibold ${secondaryBtn}`}
+              >
+                Reload
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* TOP FLOATING BAR (Compact single-row mobile + full desktop cockpit) */}
       <div className="pointer-events-none fixed top-2.5 sm:top-4 left-2.5 sm:left-4 right-2.5 sm:right-4 z-30 flex items-center justify-between gap-1.5 sm:gap-3">
         <div
           style={pillStyle}
-          className={`pointer-events-auto flex items-center gap-2 sm:gap-3 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-2xl backdrop-blur-2xl shrink-0 ${glassPillCls}`}
+          className={`pointer-events-auto flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl backdrop-blur-2xl shrink-0 ${glassPillCls}`}
         >
           <button
             type="button"
@@ -1802,18 +2195,29 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
           <span className={`text-[11px] sm:text-[12px] font-semibold tabular-nums whitespace-nowrap shrink-0 ${mutedText}`}>
             {telemetry.speedKmh} km/h
           </span>
-          {telemetry.speedKmh >= 168 && (
+          {telemetry.speedKmh >= 205 && (
             <span className="px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[10px] font-bold tracking-wider shrink-0">
               DRS
             </span>
           )}
-          <span className={`hidden sm:inline h-3.5 w-px ${isNight ? 'bg-white/20' : 'bg-slate-300'}`} />
-          <span className={`hidden sm:inline text-[12px] font-medium tabular-nums whitespace-nowrap ${subtleText}`}>
-            Lap {telemetry.lapPct}%
-          </span>
+          <span className={`h-3.5 w-px shrink-0 ${isNight ? 'bg-white/20' : 'bg-slate-300'}`} />
+          <CircuitMinimap
+            curve={journeyCurve}
+            pitCurve={pitCurve}
+            lapPct={telemetry.lapPct}
+            inPitLane={telemetry.inPitLane}
+            carU={telemetry.carU}
+            carPitT={telemetry.carPitT}
+            activeStationId={activeStationId}
+            isNight={isNight}
+            surfaceStyle={sheetStyle}
+            onSelectStation={(station) => goToStation(station)}
+            onSelectPitStop={handleTriggerClassicPitStop}
+          />
         </div>
 
         <nav
+          data-tour="desktop-sectors"
           aria-label="Portfolio circuit stations"
           style={pillStyle}
           className={`pointer-events-auto hidden lg:flex items-center gap-1 p-1.5 rounded-2xl backdrop-blur-2xl ${glassPillCls}`}
@@ -1846,17 +2250,142 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         </nav>
 
         <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <div
-            title={`IST Date & Time: ${atmosphere.istFormatted}`}
-            style={pillStyle}
-            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl backdrop-blur-2xl text-[11px] sm:text-[12px] font-semibold whitespace-nowrap ${glassPillCls}`}
-          >
-            <Clock className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-            <span className="tabular-nums">{atmosphere.istFormatted}</span>
+          <div ref={timeMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setTimeMenuOpen((open) => !open)}
+              aria-expanded={timeMenuOpen}
+              aria-haspopup="menu"
+              aria-label={`Time of day: ${atmosphere.phase}. Tap to change sky lighting`}
+              title={
+                timePreset === 'auto'
+                  ? `System Time (Auto): ${atmosphere.istFormatted} · ${atmosphere.phase} — Tap to change time of day`
+                  : `Manual Time: ${atmosphere.phase} (${atmosphere.istFormatted}) — Tap to change or return to Auto`
+              }
+              style={pillStyle}
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl backdrop-blur-2xl text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform duration-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${glassPillCls}`}
+            >
+              {timePreset === 'auto' ? (
+                <Clock className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              ) : (
+                <DayPhaseIcon phase={atmosphere.phase} />
+              )}
+              <span className="tabular-nums">{atmosphere.istFormatted}</span>
+              <span className={`hidden md:inline font-medium ${subtleText}`}>
+                · {atmosphere.phase === 'Morning' ? 'Day' : atmosphere.phase}
+              </span>
+              {timePreset !== 'auto' && (
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+              )}
+              <ChevronDown
+                className={`w-3 h-3 shrink-0 transition-transform duration-300 ${
+                  timeMenuOpen ? 'rotate-180' : ''
+                } ${subtleText}`}
+              />
+            </button>
+
+            <AnimatePresence>
+              {timeMenuOpen && (
+                <motion.div
+                  role="menu"
+                  aria-label="Time of day and sky presets"
+                  initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  style={sheetStyle}
+                  className={`absolute right-0 mt-2 w-56 sm:w-64 p-1.5 rounded-2xl backdrop-blur-2xl shadow-2xl border z-50 ${
+                    isNight
+                      ? 'border-white/15 text-neutral-100'
+                      : 'border-slate-200 text-slate-900'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={timePreset === 'auto'}
+                    onClick={() => setTimePreset('auto')}
+                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left transition-colors duration-200 active:scale-[0.98] ${
+                      timePreset === 'auto'
+                        ? isNight
+                          ? 'bg-sky-500/20 text-white border border-sky-400/40'
+                          : 'bg-sky-50 text-slate-950 border border-sky-300'
+                        : isNight
+                          ? 'hover:bg-white/10 text-neutral-200 border border-transparent'
+                          : 'hover:bg-slate-100 text-slate-800 border border-transparent'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Clock className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-[12px] font-semibold leading-tight">
+                          Auto (System Time)
+                        </div>
+                        <div className={`text-[10px] leading-tight tabular-nums ${subtleText}`}>
+                          {systemTime.formatted} ·{' '}
+                          {systemTime.phase === 'Morning' ? 'Day' : systemTime.phase}
+                        </div>
+                      </div>
+                    </div>
+                    {timePreset === 'auto' && <Check className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
+                  </button>
+
+                  <div className={`my-1.5 h-px ${isNight ? 'bg-white/10' : 'bg-slate-200'}`} />
+
+                  <div className="grid grid-cols-2 gap-1">
+                    {TIME_OF_DAY_PRESETS.map((preset) => {
+                      const isSelected = timePreset === preset.id;
+                      const presetPhase: IndiaDayPhase =
+                        preset.label === 'Day' ? 'Morning' : (preset.label as IndiaDayPhase);
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={isSelected}
+                          onClick={() => setTimePreset(preset.id)}
+                          className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl text-left transition-colors duration-200 active:scale-[0.98] ${
+                            isSelected
+                              ? isNight
+                                ? 'bg-white text-slate-950 font-semibold'
+                                : 'bg-slate-900 text-white font-semibold'
+                              : isNight
+                                ? 'hover:bg-white/10 text-neutral-200'
+                                : 'hover:bg-slate-100 text-slate-800'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <DayPhaseIcon phase={presetPhase} />
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-semibold leading-tight truncate">
+                                {preset.label}
+                              </div>
+                              <div
+                                className={`text-[10px] leading-tight tabular-nums ${
+                                  isSelected
+                                    ? isNight
+                                      ? 'text-slate-600'
+                                      : 'text-slate-300'
+                                    : subtleText
+                                }`}
+                              >
+                                {preset.shortTime}
+                              </div>
+                            </div>
+                          </div>
+                          {isSelected && <Check className="w-3 h-3 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           <button
             type="button"
+            data-tour="pitstop-btn"
             onClick={handleTriggerClassicPitStop}
             title="Drive to Pit Stop for Classic Website"
             aria-label="Enter Pit Stop Classic Website"
@@ -1869,21 +2398,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
 
           <button
             type="button"
-            onClick={() => {
-              setShowHowToUse(true);
-              setShowQuickHint(false);
-            }}
-            title="How to use portfolio (?)"
-            aria-label="How to use portfolio"
-            style={pillStyle}
-            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-2xl backdrop-blur-2xl text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98] ${glassPillCls}`}
-          >
-            <HelpCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="hidden sm:inline">Guide</span>
-          </button>
-
-          <button
-            type="button"
+            data-tour="reset-btn"
             onClick={handleReset}
             title="Restart lap (R)"
             aria-label="Restart lap"
@@ -1895,55 +2410,11 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         </div>
       </div>
 
-      {/* NON-BLOCKING FIRST-VISIT QUICK HINT STRIP (Never covers the F1 car!) */}
-      <AnimatePresence>
-        {showQuickHint && !showHowToUse && !isExpanded && victory.phase === 'idle' && (
-          <motion.div
-            key="quick-how-to-hint"
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="pointer-events-none fixed top-[106px] sm:top-[116px] lg:top-[72px] left-2.5 right-2.5 z-30 flex justify-center"
-          >
-            <div
-              style={pillStyle}
-              className={`pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-2xl max-w-[92vw] ${glassPillCls}`}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setShowHowToUse(true);
-                  setShowQuickHint(false);
-                }}
-                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-left truncate"
-              >
-                <Compass className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span className="truncate">
-                  {isDesktop
-                    ? 'Drive with Arrows or Scroll · Click Pit Stop for Classic View · Press ? for Guide'
-                    : 'Tap Drive below to move · Hold Play for gas · Tap ? for Guide'}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowQuickHint(false)}
-                aria-label="Dismiss navigation hint"
-                className={`p-0.5 rounded-full transition-colors ${
-                  isNight ? 'hover:bg-white/15 text-neutral-300' : 'hover:bg-slate-200 text-slate-600'
-                }`}
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* MOBILE / TABLET OUT-OF-THE-BOX SECTOR TELEMETRY PILL & 2x3 GRID DRAWER (Zero horizontal scrollbar!) */}
       <div className="pointer-events-none lg:hidden fixed top-[54px] sm:top-[66px] left-2.5 right-2.5 z-40 flex flex-col items-center">
         <button
           type="button"
+          data-tour="sector-pill"
           onClick={() => setSectorMenuOpen((o) => !o)}
           style={pillStyle}
           aria-expanded={sectorMenuOpen}
@@ -2049,6 +2520,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         {showLeftTvConsole && activeStation && (
           <motion.aside
             data-tv-console="true"
+            data-tour="tv-console"
             key={`tv-${activeStation.id}`}
             initial={{ opacity: 0, x: -24, scale: 0.98 }}
             animate={{ opacity: 1, x: 0, scale: 1 }}
@@ -2392,6 +2864,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
             ((isDesktop && !showLeftTvConsole) || (!isDesktop && mobileSheetMinimized && telemetry.isDocked)) && (
               <motion.div
                 key={`banner-${activeStation.id}`}
+                data-tour="mobile-station-banner"
                 initial={{ opacity: 0, y: 16, scale: 0.97 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 12, scale: 0.97 }}
@@ -2451,6 +2924,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
 
           <button
             type="button"
+            data-tour="mobile-next-btn"
             onClick={() => stepStation(1)}
             aria-label={`Drive to ${nextStation.shortLabel}`}
             className={`flex-1 h-11 px-3.5 rounded-2xl text-[12px] sm:text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 shadow-lg transition-transform active:scale-[0.98] ${primaryBtn}`}
@@ -2465,7 +2939,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
             <ChevronRight className="w-4 h-4 shrink-0" />
           </button>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div data-tour="mobile-pedals" className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               aria-label="Brake or Reverse"
@@ -2581,133 +3055,13 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         )}
       </AnimatePresence>
 
-      {/* HOW TO USE THIS 3D PORTFOLIO GUIDE MODAL */}
-      <AnimatePresence>
-        {showHowToUse && (
-          <motion.div
-            key="how-to-use-modal"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={() => setShowHowToUse(false)}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
-          >
-            <motion.section
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="guide-modal-title"
-              initial={{ opacity: 0, y: 20, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 14, scale: 0.96 }}
-              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-              onClick={(e) => e.stopPropagation()}
-              style={sheetStyle}
-              className={`w-full max-w-xl max-h-[85dvh] overflow-y-auto rounded-2xl sm:rounded-3xl p-5 sm:p-6 backdrop-blur-2xl ${revealSheetCls}`}
-            >
-              <div className="flex items-start justify-between gap-3 pb-4 border-b border-current/15">
-                <div className="flex items-center gap-2.5">
-                  <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                      isNight ? 'bg-white/10 text-amber-400' : 'bg-slate-200 text-slate-900'
-                    }`}
-                  >
-                    <Compass className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className={`text-[10px] font-bold uppercase tracking-wider ${subtleText}`}>
-                      Circuit Navigation Manual
-                    </p>
-                    <h2 id="guide-modal-title" className="text-lg sm:text-xl font-semibold">
-                      How to Use This 3D Portfolio
-                    </h2>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowHowToUse(false)}
-                  aria-label="Close guide"
-                  className={`p-2 rounded-xl transition-transform active:scale-95 ${secondaryBtn}`}
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-5">
-                <div
-                  className={`rounded-2xl p-3.5 border ${
-                    isNight ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <ChevronRight className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <h3 className="text-[13px] font-semibold">Auto Drive Between Stations</h3>
-                  </div>
-                  <p className={`text-[12px] leading-relaxed ${mutedText}`}>
-                    Tap Drive to Next at the bottom, select any station from the top sector menu, or press Left and Right Arrows on keyboard to drive from About through Contact.
-                  </p>
-                </div>
-
-                <div
-                  className={`rounded-2xl p-3.5 border ${
-                    isNight ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <Gauge className="w-4 h-4 text-sky-400 shrink-0" />
-                    <h3 className="text-[13px] font-semibold">Manual F1 Driving</h3>
-                  </div>
-                  <p className={`text-[12px] leading-relaxed ${mutedText}`}>
-                    Hold the bottom Play or Rewind buttons on mobile, or hold W and S or use Mouse Wheel on desktop to control throttle and braking directly.
-                  </p>
-                </div>
-
-                <div
-                  className={`rounded-2xl p-3.5 border ${
-                    isNight ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <Maximize2 className="w-4 h-4 text-amber-400 shrink-0" />
-                    <h3 className="text-[13px] font-semibold">Open Station Details</h3>
-                  </div>
-                  <p className={`text-[12px] leading-relaxed ${mutedText}`}>
-                    Tap the bottom Station pill to view compact details, tap Full or press Enter to expand full screen, and submit the Contact form for a victory lap.
-                  </p>
-                </div>
-
-                <div
-                  className={`rounded-2xl p-3.5 border ${
-                    isNight ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <Flag className="w-4 h-4 text-red-500 shrink-0" />
-                    <h3 className="text-[13px] font-semibold">Pit Stop Classic Website</h3>
-                  </div>
-                  <p className={`text-[12px] leading-relaxed ${mutedText}`}>
-                    Tap the red Pit Stop button anytime to pull into the side pit lane garage and switch to the classic layout. Tap Exit inside Pit Stop to launch back on track.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <p className={`text-[11px] font-mono ${subtleText}`}>
-                  Keys: 1 to 6 jump sectors · R restart lap · ? toggle guide
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setShowHowToUse(false)}
-                  className={`px-4 py-2 rounded-xl text-[12px] font-semibold transition-transform active:scale-[0.98] ${primaryBtn}`}
-                >
-                  Start Driving
-                </button>
-              </div>
-            </motion.section>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* FIRST-VISIT INTERACTIVE SPOTLIGHT WALKTHROUGH TOUR */}
+      <SpotlightTour
+        open={showTour && isOpen && !isExpanded && !isModalOpen}
+        deviceClass={profile.deviceClass}
+        isNight={isNight}
+        onClose={handleCloseTour}
+      />
 
       {/* PIT EXIT GREEN LIGHT RELEASE BANNER */}
       <AnimatePresence>

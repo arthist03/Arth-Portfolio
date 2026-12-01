@@ -22,6 +22,7 @@ import {
   TECH_STACK,
   getFilteredProjects,
 } from '../../data/projects';
+import { buildSafeMailtoHref, validateContactForm } from '../../utils/contactSecurity';
 import { StationId } from './journeySpline';
 
 const SPRINGER_URL = 'https://link.springer.com/article/10.1007/s42452-026-08571-8';
@@ -147,6 +148,7 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
   const [projectCat, setProjectCat] = useState<ProjectCategory>('ALL');
 
   const formRef = useRef<HTMLFormElement>(null);
+  const lastSentAtRef = useRef(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<{
     type: 'success' | 'error' | null;
@@ -190,15 +192,22 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
 
   const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formRef.current) return;
-    const data = new FormData(formRef.current);
-    const senderName = String(data.get('user_name') ?? '').trim();
-    const senderEmail = String(data.get('user_email') ?? '').trim();
-    const messageBody = String(data.get('message') ?? '').trim();
+    if (!formRef.current || isSubmitting) return;
+    const validation = validateContactForm(new FormData(formRef.current), lastSentAtRef.current);
+    if (!validation.ok) {
+      if (!validation.silent) {
+        setSubmitStatus({ type: 'error', message: validation.error });
+      }
+      return;
+    }
 
-    const subject = encodeURIComponent(`Portfolio Inquiry from ${senderName || 'Visitor'}`);
-    const body = encodeURIComponent(`Name: ${senderName}\nEmail: ${senderEmail}\n\n${messageBody}`);
-    const mailtoHref = `mailto:arthpk09@gmail.com?subject=${subject}&body=${body}`;
+    const { senderName, senderEmail, messageBody } = validation;
+    const mailtoHref = buildSafeMailtoHref(
+      'arthpk09@gmail.com',
+      senderName,
+      senderEmail,
+      messageBody
+    );
 
     setIsSubmitting(true);
     setSubmitStatus({ type: null, message: '' });
@@ -206,6 +215,7 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
       await emailjs.sendForm('service_zcrxkhe', 'template_ugetazi', formRef.current, {
         publicKey: 'DM2QBzgf-kjLqNupS',
       });
+      lastSentAtRef.current = Date.now();
       setSubmitStatus({
         type: 'success',
         message: 'Message delivered. P1 finish!',
@@ -583,11 +593,20 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
         className={`${compact ? 'p-3' : 'md:col-span-3 p-5'} rounded-xl space-y-2.5 ${subCardSurface}`}
       >
         <input type="hidden" name="to_name" value="Arth Kadiya" />
+        <input
+          type="text"
+          name="website_url"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          className="hidden"
+        />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <input
             type="text"
             name="user_name"
             placeholder="Your Name"
+            maxLength={120}
             required
             className={`w-full px-3 py-2 rounded-lg text-[12px] outline-none select-text ${inputSurface}`}
           />
@@ -595,6 +614,7 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
             type="email"
             name="user_email"
             placeholder="Email address"
+            maxLength={254}
             required
             className={`w-full px-3 py-2 rounded-lg text-[12px] outline-none select-text ${inputSurface}`}
           />
@@ -603,6 +623,7 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
           name="message"
           rows={compact ? 2 : 4}
           placeholder="Write your message..."
+          maxLength={2000}
           required
           className={`w-full px-3 py-2 rounded-lg text-[12px] outline-none resize-none select-text ${inputSurface}`}
         />

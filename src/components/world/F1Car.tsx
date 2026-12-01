@@ -1,6 +1,7 @@
 import React, { Component, Suspense, useEffect, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { getDeviceProfile } from '../../utils/deviceTier';
 
 export const WHEEL_RADIUS = 0.33;
 
@@ -12,6 +13,7 @@ interface F1CarProps {
   wheelSpinRefs: React.MutableRefObject<(THREE.Group | null)[]>;
   isBraking: boolean;
   isNight: boolean;
+  lightweightCar?: boolean;
 }
 
 class GLBErrorBoundary extends Component<
@@ -148,10 +150,8 @@ const FerrariF1GLBMesh: React.FC<{
   );
 };
 
-const shouldPreload =
-  typeof navigator === 'undefined' ||
-  !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-if (shouldPreload) {
+const preloadProfile = getDeviceProfile();
+if (preloadProfile.webglSupported && preloadProfile.loadHeroGlb && preloadProfile.preloadModels) {
   useGLTF.preload('/models/ferrari-f1.glb', '/draco/');
 }
 
@@ -165,6 +165,7 @@ export const F1Car: React.FC<F1CarProps> = React.memo(({
   wheelSpinRefs,
   isBraking,
   isNight,
+  lightweightCar = false,
 }) => {
   const beamLeftTarget = useMemo(() => new THREE.Object3D(), []);
   const beamRightTarget = useMemo(() => new THREE.Object3D(), []);
@@ -172,11 +173,15 @@ export const F1Car: React.FC<F1CarProps> = React.memo(({
   return (
     <group ref={carGroupRef}>
       <group ref={bodyChassisRef} position={[0, 0.0, 0]}>
-        <GLBErrorBoundary fallback={<FallbackF1Body isBraking={isBraking} isNight={isNight} />}>
-          <Suspense fallback={<FallbackF1Body isBraking={isBraking} isNight={isNight} />}>
-            <FerrariF1GLBMesh wheelSpinRefs={wheelSpinRefs} />
-          </Suspense>
-        </GLBErrorBoundary>
+        {lightweightCar ? (
+          <FallbackF1Body isBraking={isBraking} isNight={isNight} />
+        ) : (
+          <GLBErrorBoundary fallback={<FallbackF1Body isBraking={isBraking} isNight={isNight} />}>
+            <Suspense fallback={<FallbackF1Body isBraking={isBraking} isNight={isNight} />}>
+              <FerrariF1GLBMesh wheelSpinRefs={wheelSpinRefs} />
+            </Suspense>
+          </GLBErrorBoundary>
+        )}
 
         {/* FIA Rear LED Rain Light (pulses bright red when braking at a station) */}
         <mesh position={[0, 0.34, 2.48]}>
@@ -213,9 +218,9 @@ export const F1Car: React.FC<F1CarProps> = React.memo(({
               penumbra={0.68}
               decay={1.32}
             />
-            {/* Crisp rear red LED diffuser bounce + subtle aero bodywork rim light */}
-            <pointLight position={[0, 0.45, 2.8]} color="#ef4444" intensity={4.5} distance={6} decay={2} />
-            <pointLight position={[0, 1.9, 0.3]} color="#dbeafe" intensity={5.5} distance={8} decay={2} />
+            {/* Subtle rear red diffuser bounce + soft aero rim fill (avoids harsh wet-track glare spot) */}
+            <pointLight position={[0, 0.42, 2.7]} color="#ef4444" intensity={2.2} distance={5} decay={2} />
+            <pointLight position={[0, 1.9, 0.3]} color="#dbeafe" intensity={1.8} distance={7} decay={2} />
           </>
         )}
       </group>

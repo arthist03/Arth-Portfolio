@@ -6,8 +6,36 @@ export type IndiaDayPhase =
   | 'Noon'
   | 'Afternoon'
   | 'Evening'
-  | 'Early Night'
+  | 'Night'
   | 'Late Night';
+
+export type TimeOfDayPresetId =
+  | 'auto'
+  | 'dawn'
+  | 'morning'
+  | 'noon'
+  | 'afternoon'
+  | 'evening'
+  | 'night'
+  | 'late-night';
+
+export interface TimeOfDayPreset {
+  id: Exclude<TimeOfDayPresetId, 'auto'>;
+  label: string;
+  shortTime: string;
+  decimalHour: number;
+  subtitle: string;
+}
+
+export const TIME_OF_DAY_PRESETS: TimeOfDayPreset[] = [
+  { id: 'dawn', label: 'Dawn', shortTime: '06:12', decimalHour: 6.2, subtitle: 'Sunrise horizon' },
+  { id: 'morning', label: 'Day', shortTime: '08:48', decimalHour: 8.8, subtitle: 'Crisp daylight' },
+  { id: 'noon', label: 'Noon', shortTime: '12:15', decimalHour: 12.25, subtitle: 'High zenith sun' },
+  { id: 'afternoon', label: 'Afternoon', shortTime: '15:30', decimalHour: 15.5, subtitle: 'Warm afternoon' },
+  { id: 'evening', label: 'Evening', shortTime: '17:39', decimalHour: 17.65, subtitle: 'Golden sunset' },
+  { id: 'night', label: 'Night', shortTime: '19:09', decimalHour: 19.15, subtitle: 'Twilight & floodlights' },
+  { id: 'late-night', label: 'Late Night', shortTime: '01:30', decimalHour: 1.5, subtitle: 'Deep midnight sky' },
+];
 
 export type IndiaWeatherKind = 'clear' | 'cloudy' | 'fog' | 'rain' | 'storm';
 
@@ -90,46 +118,58 @@ const SOLAR_KEYS: SolarKeyframe[] = [
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-export function getIndiaTimeSnapshot(): {
+export function getPhaseForDecimalHour(decimalHour: number): IndiaDayPhase {
+  if (decimalHour >= 5.5 && decimalHour < 7.0) return 'Dawn';
+  if (decimalHour >= 7.0 && decimalHour < 11.5) return 'Morning';
+  if (decimalHour >= 11.5 && decimalHour < 14.0) return 'Noon';
+  if (decimalHour >= 14.0 && decimalHour < 17.0) return 'Afternoon';
+  if (decimalHour >= 17.0 && decimalHour < 18.6) return 'Evening';
+  if (decimalHour >= 18.6 && decimalHour < 22.5) return 'Night';
+  return 'Late Night';
+}
+
+export function getSystemTimeSnapshot(overrideDecimalHour?: number | null): {
   formatted: string;
   decimalHour: number;
   month: number;
   phase: IndiaDayPhase;
+  isManual: boolean;
 } {
   const now = new Date();
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    day: '2-digit',
-    month: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(now);
+  const day = now.getDate();
+  const month = now.getMonth() + 1;
 
-  const getNum = (type: string, fallback: number) => {
-    const val = parts.find((p) => p.type === type)?.value;
-    const parsed = val ? parseInt(val, 10) : fallback;
-    return Number.isFinite(parsed) ? parsed : fallback;
-  };
+  const isManual =
+    typeof overrideDecimalHour === 'number' && Number.isFinite(overrideDecimalHour);
 
-  const day = getNum('day', 29);
-  const month = getNum('month', 11);
-  const hour = getNum('hour', 14) % 24;
-  const minute = getNum('minute', 0);
-  const decimalHour = hour + minute / 60;
+  let decimalHour: number;
+  let hour: number;
+  let minute: number;
+
+  if (isManual) {
+    const normalized = ((overrideDecimalHour % 24) + 24) % 24;
+    decimalHour = normalized;
+    hour = Math.floor(normalized) % 24;
+    minute = Math.round((normalized - Math.floor(normalized)) * 60);
+    if (minute >= 60) {
+      minute = 0;
+      hour = (hour + 1) % 24;
+    }
+  } else {
+    hour = now.getHours() % 24;
+    minute = now.getMinutes();
+    const second = now.getSeconds();
+    decimalHour = hour + minute / 60 + second / 3600;
+  }
+
   const monthLabel = MONTH_SHORT[(month - 1 + 12) % 12];
   const formatted = `${String(day).padStart(2, '0')} ${monthLabel} · ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+  const phase = getPhaseForDecimalHour(decimalHour);
 
-  let phase: IndiaDayPhase = 'Late Night';
-  if (decimalHour >= 5.5 && decimalHour < 7.0) phase = 'Dawn';
-  else if (decimalHour >= 7.0 && decimalHour < 11.5) phase = 'Morning';
-  else if (decimalHour >= 11.5 && decimalHour < 14.0) phase = 'Noon';
-  else if (decimalHour >= 14.0 && decimalHour < 17.0) phase = 'Afternoon';
-  else if (decimalHour >= 17.0 && decimalHour < 18.6) phase = 'Evening';
-  else if (decimalHour >= 18.6 && decimalHour < 21.0) phase = 'Early Night';
-
-  return { formatted, decimalHour, month, phase };
+  return { formatted, decimalHour, month, phase, isManual };
 }
+
+export const getIndiaTimeSnapshot = getSystemTimeSnapshot;
 
 export function getFallbackIndiaWeather(month: number, decimalHour: number): IndiaWeatherState {
   // Grounded seasonal Indian conditions fallback when offline/2G blocks weather lookup

@@ -2,18 +2,36 @@ import React, { useState, useRef } from "react";
 import { motion } from "framer-motion";
 import { Send, Github, Linkedin, Mail, Loader2 } from "lucide-react";
 import emailjs from "@emailjs/browser";
+import { buildSafeMailtoHref, validateContactForm } from "../utils/contactSecurity";
 
 const Contact = () => {
   const formRef = useRef<HTMLFormElement>(null);
+  const lastSentAtRef = useRef(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<{
     type: "success" | "error" | null;
     message: string;
+    mailtoHref?: string;
   }>({ type: null, message: "" });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formRef.current) return;
+    if (!formRef.current || isSubmitting) return;
+
+    const validation = validateContactForm(new FormData(formRef.current), lastSentAtRef.current);
+    if (!validation.ok) {
+      if (!validation.silent) {
+        setSubmitStatus({ type: "error", message: validation.error });
+      }
+      return;
+    }
+
+    const mailtoHref = buildSafeMailtoHref(
+      "arthpk09@gmail.com",
+      validation.senderName,
+      validation.senderEmail,
+      validation.messageBody
+    );
 
     setIsSubmitting(true);
     setSubmitStatus({ type: null, message: "" });
@@ -26,6 +44,7 @@ const Contact = () => {
         "DM2QBzgf-kjLqNupS"
       );
 
+      lastSentAtRef.current = Date.now();
       setSubmitStatus({
         type: "success",
         message: "Message sent successfully! I'll get back to you soon.",
@@ -34,7 +53,8 @@ const Contact = () => {
     } catch {
       setSubmitStatus({
         type: "error",
-        message: "Failed to send the message. Please try again later.",
+        message: "Relay failed. You can also send directly via your email app.",
+        mailtoHref,
       });
     } finally {
       setIsSubmitting(false);
@@ -121,8 +141,14 @@ const Contact = () => {
               onSubmit={handleSubmit}
               className="space-y-6"
             >
-              <div className="hidden">
+              <div className="hidden" aria-hidden="true">
                 <input type="hidden" name="to_name" value="Arth Kadiya" />
+                <input
+                  type="text"
+                  name="website_url"
+                  tabIndex={-1}
+                  autoComplete="off"
+                />
               </div>
 
               <div>
@@ -137,6 +163,7 @@ const Contact = () => {
                   id="user_name"
                   name="user_name"
                   placeholder="Your Name"
+                  maxLength={120}
                   className="w-full px-4 py-3 rounded-lg border-3 border-slate-900 dark:border-white text-sm font-semibold transition-all focus:outline-none bg-white dark:bg-gray-900 text-slate-900 dark:text-white shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#ffffff] focus:translate-x-[1px] focus:translate-y-[1px] focus:shadow-[1.5px_1.5px_0px_0px_#0f172a] dark:focus:shadow-[1.5px_1.5px_0px_0px_#ffffff]"
                   required
                 />
@@ -154,6 +181,7 @@ const Contact = () => {
                   id="user_email"
                   name="user_email"
                   placeholder="name@example.com"
+                  maxLength={254}
                   className="w-full px-4 py-3 rounded-lg border-3 border-slate-900 dark:border-white text-sm font-semibold transition-all focus:outline-none bg-white dark:bg-gray-900 text-slate-900 dark:text-white shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#ffffff] focus:translate-x-[1px] focus:translate-y-[1px] focus:shadow-[1.5px_1.5px_0px_0px_#0f172a] dark:focus:shadow-[1.5px_1.5px_0px_0px_#ffffff]"
                   required
                 />
@@ -171,6 +199,7 @@ const Contact = () => {
                   name="message"
                   rows={4}
                   placeholder="Let me know what you'd like to collaborate on..."
+                  maxLength={2000}
                   className="w-full px-4 py-3 rounded-lg border-3 border-slate-900 dark:border-white text-sm font-semibold transition-all focus:outline-none bg-white dark:bg-gray-900 text-slate-900 dark:text-white shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#ffffff] focus:translate-x-[1px] focus:translate-y-[1px] focus:shadow-[1.5px_1.5px_0px_0px_#0f172a] dark:focus:shadow-[1.5px_1.5px_0px_0px_#ffffff]"
                   required
                 />
@@ -178,13 +207,22 @@ const Contact = () => {
 
               {submitStatus.type && (
                 <div
-                  className={`text-xs font-mono-code font-bold p-3 rounded-lg border-2 ${
+                  className={`text-xs font-mono-code font-bold p-3 rounded-lg border-2 space-y-2 ${
                     submitStatus.type === "success"
                       ? "bg-green-100 border-green-500 text-green-700"
                       : "bg-red-100 border-red-500 text-red-700"
                   }`}
                 >
-                  {submitStatus.message}
+                  <p>{submitStatus.message}</p>
+                  {submitStatus.mailtoHref && (
+                    <a
+                      href={submitStatus.mailtoHref}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-slate-900 text-white text-[11px] hover:bg-black"
+                    >
+                      <Send className="w-3 h-3" />
+                      Send via Email App
+                    </a>
+                  )}
                 </div>
               )}
 

@@ -3,7 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Stars, Float } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { RotateCcw, Box } from 'lucide-react';
-import { useTheme } from './ThemeContext';
+import { useTheme } from './themeStore';
 import MagnifyingGlass, { CadViewMode } from './MagnifyingGlass';
 import { getDeviceProfile } from '../utils/deviceTier';
 
