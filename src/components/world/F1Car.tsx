@@ -35,10 +35,13 @@ class GLBErrorBoundary extends Component<
 /**
  * Fallback procedural F1 car shown during GLB streaming or on error (Rosso Corsa livery).
  */
-const FallbackF1Body: React.FC<{ isBraking: boolean; isNight: boolean }> = ({
-  isBraking,
-  isNight,
-}) => (
+const FallbackF1Body: React.FC<{
+  isBraking: boolean;
+  isNight: boolean;
+  flKnuckleRef: React.RefObject<THREE.Group>;
+  frKnuckleRef: React.RefObject<THREE.Group>;
+  wheelSpinRefs: React.MutableRefObject<(THREE.Group | null)[]>;
+}> = ({ isBraking, isNight, flKnuckleRef, frKnuckleRef, wheelSpinRefs }) => (
   <group position={[0, 0.14, 0]}>
     <mesh position={[0, 0.24, -0.4]} castShadow receiveShadow>
       <boxGeometry args={[0.58, 0.28, 3.6]} />
@@ -52,6 +55,56 @@ const FallbackF1Body: React.FC<{ isBraking: boolean; isNight: boolean }> = ({
       <boxGeometry args={[1.05, 0.06, 0.35]} />
       <meshStandardMaterial color="#18181b" roughness={0.3} metalness={0.5} />
     </mesh>
+    {/* Front-Left Steerable Wheel */}
+    <group ref={flKnuckleRef} position={[-0.78, 0.2, -1.55]}>
+      <group
+        ref={(el) => {
+          wheelSpinRefs.current[0] = el;
+        }}
+      >
+        <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[WHEEL_RADIUS, WHEEL_RADIUS, 0.32, 18]} />
+          <meshStandardMaterial color="#171717" roughness={0.65} metalness={0.15} />
+        </mesh>
+      </group>
+    </group>
+    {/* Front-Right Steerable Wheel */}
+    <group ref={frKnuckleRef} position={[0.78, 0.2, -1.55]}>
+      <group
+        ref={(el) => {
+          wheelSpinRefs.current[1] = el;
+        }}
+      >
+        <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[WHEEL_RADIUS, WHEEL_RADIUS, 0.32, 18]} />
+          <meshStandardMaterial color="#171717" roughness={0.65} metalness={0.15} />
+        </mesh>
+      </group>
+    </group>
+    {/* Rear-Left Wheel */}
+    <group
+      position={[-0.82, 0.2, 1.35]}
+      ref={(el) => {
+        wheelSpinRefs.current[2] = el;
+      }}
+    >
+      <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[WHEEL_RADIUS, WHEEL_RADIUS, 0.38, 18]} />
+        <meshStandardMaterial color="#171717" roughness={0.65} metalness={0.15} />
+      </mesh>
+    </group>
+    {/* Rear-Right Wheel */}
+    <group
+      position={[0.82, 0.2, 1.35]}
+      ref={(el) => {
+        wheelSpinRefs.current[3] = el;
+      }}
+    >
+      <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[WHEEL_RADIUS, WHEEL_RADIUS, 0.38, 18]} />
+        <meshStandardMaterial color="#171717" roughness={0.65} metalness={0.15} />
+      </mesh>
+    </group>
     <mesh position={[0, 0.35, 1.55]}>
       <boxGeometry args={[0.14, 0.1, 0.05]} />
       <meshStandardMaterial
@@ -64,20 +117,27 @@ const FallbackF1Body: React.FC<{ isBraking: boolean; isNight: boolean }> = ({
 );
 
 const FerrariF1GLBMesh: React.FC<{
+  flKnuckleRef: React.RefObject<THREE.Group>;
+  frKnuckleRef: React.RefObject<THREE.Group>;
   wheelSpinRefs: React.MutableRefObject<(THREE.Group | null)[]>;
-}> = ({ wheelSpinRefs }) => {
+}> = ({ flKnuckleRef, frKnuckleRef, wheelSpinRefs }) => {
   const { scene } = useGLTF('/models/ferrari-f1.glb', '/draco/');
 
-  const { preparedRoot, wheelPivots } = useMemo(() => {
+  const { preparedRoot, wheelPivots, flKnuckle, frKnuckle } = useMemo(() => {
     const clone = scene.clone(true);
     clone.updateMatrixWorld(true);
 
-    // Group wheel tire + rim meshes per corner so each wheel spins strictly around its own axle
-    const cornerPrefixes: { key: 'RF' | 'LF' | 'RR' | 'LR'; meshes: THREE.Mesh[] }[] = [
-      { key: 'LF', meshes: [] },
-      { key: 'RF', meshes: [] },
-      { key: 'LR', meshes: [] },
-      { key: 'RR', meshes: [] },
+    // Group wheel tire + rim meshes per corner so each wheel spins around its axle,
+    // and wrap front wheels + calipers inside steering knuckles for authentic Y steering.
+    const cornerPrefixes: {
+      key: 'RF' | 'LF' | 'RR' | 'LR';
+      meshes: THREE.Mesh[];
+      calipers: THREE.Mesh[];
+    }[] = [
+      { key: 'LF', meshes: [], calipers: [] },
+      { key: 'RF', meshes: [], calipers: [] },
+      { key: 'LR', meshes: [], calipers: [] },
+      { key: 'RR', meshes: [], calipers: [] },
     ];
 
     clone.traverse((obj) => {
@@ -95,7 +155,10 @@ const FerrariF1GLBMesh: React.FC<{
       }
 
       const n = obj.name.toUpperCase();
-      if (n.includes('TYRE_') || (n.includes('RIM_') && !n.includes('CALIPER'))) {
+      if (n.includes('CALIPER')) {
+        if (n.includes('_LF')) cornerPrefixes[0].calipers.push(obj);
+        else if (n.includes('_RF')) cornerPrefixes[1].calipers.push(obj);
+      } else if (n.includes('TYRE_') || n.includes('RIM_')) {
         if (n.includes('_LF')) cornerPrefixes[0].meshes.push(obj);
         else if (n.includes('_RF')) cornerPrefixes[1].meshes.push(obj);
         else if (n.includes('_LR')) cornerPrefixes[2].meshes.push(obj);
@@ -104,6 +167,8 @@ const FerrariF1GLBMesh: React.FC<{
     });
 
     const pivots: THREE.Group[] = [];
+    let frontLeftKnuckle: THREE.Group | null = null;
+    let frontRightKnuckle: THREE.Group | null = null;
     const box = new THREE.Box3();
     const cornerBox = new THREE.Box3();
     const center = new THREE.Vector3();
@@ -117,17 +182,49 @@ const FerrariF1GLBMesh: React.FC<{
       });
       cornerBox.getCenter(center);
 
-      const pivot = new THREE.Group();
-      pivot.name = `wheel_pivot_${corner.key}`;
-      pivot.position.copy(center);
-      clone.add(pivot);
-      corner.meshes.forEach((m) => {
-        pivot.attach(m);
-      });
-      pivots.push(pivot);
+      if (corner.key === 'LF' || corner.key === 'RF') {
+        const knuckle = new THREE.Group();
+        knuckle.name = `wheel_knuckle_${corner.key}`;
+        knuckle.position.copy(center);
+        clone.add(knuckle);
+        knuckle.updateMatrixWorld(true);
+
+        corner.calipers.forEach((c) => {
+          knuckle.attach(c);
+        });
+
+        const pivot = new THREE.Group();
+        pivot.name = `wheel_pivot_${corner.key}`;
+        pivot.position.set(0, 0, 0);
+        knuckle.add(pivot);
+        pivot.updateMatrixWorld(true);
+
+        corner.meshes.forEach((m) => {
+          pivot.attach(m);
+        });
+        pivots.push(pivot);
+
+        if (corner.key === 'LF') frontLeftKnuckle = knuckle;
+        else frontRightKnuckle = knuckle;
+      } else {
+        const pivot = new THREE.Group();
+        pivot.name = `wheel_pivot_${corner.key}`;
+        pivot.position.copy(center);
+        clone.add(pivot);
+        pivot.updateMatrixWorld(true);
+        corner.meshes.forEach((m) => {
+          pivot.attach(m);
+        });
+        pivots.push(pivot);
+      }
     });
 
-    return { preparedRoot: clone, wheelPivots: pivots };
+    return {
+      preparedRoot: clone,
+      wheelPivots: pivots,
+      flKnuckle: frontLeftKnuckle,
+      frKnuckle: frontRightKnuckle,
+    };
   }, [scene]);
 
   useEffect(() => {
@@ -135,10 +232,16 @@ const FerrariF1GLBMesh: React.FC<{
     wheelPivots.forEach((p, idx) => {
       if (idx < 4) refs[idx] = p;
     });
+    const flMutable = flKnuckleRef as React.MutableRefObject<THREE.Group | null>;
+    const frMutable = frKnuckleRef as React.MutableRefObject<THREE.Group | null>;
+    flMutable.current = flKnuckle;
+    frMutable.current = frKnuckle;
     return () => {
       for (let i = 0; i < 4; i++) refs[i] = null;
+      flMutable.current = null;
+      frMutable.current = null;
     };
-  }, [wheelPivots, wheelSpinRefs]);
+  }, [wheelPivots, flKnuckle, frKnuckle, wheelSpinRefs, flKnuckleRef, frKnuckleRef]);
 
   // Notice: in ferrari-f1.glb raw space, FWING is at +Z (~5.4m), width ~4.03m, bottom at Y=0.
   // Rotating Y by Math.PI aligns FWING straight toward -Z (forward along highway tangent),
@@ -162,6 +265,8 @@ if (preloadProfile.webglSupported && preloadProfile.loadHeroGlb && preloadProfil
 export const F1Car: React.FC<F1CarProps> = React.memo(({
   carGroupRef,
   bodyChassisRef,
+  flKnuckleRef,
+  frKnuckleRef,
   wheelSpinRefs,
   isBraking,
   isNight,
@@ -174,11 +279,41 @@ export const F1Car: React.FC<F1CarProps> = React.memo(({
     <group ref={carGroupRef}>
       <group ref={bodyChassisRef} position={[0, 0.0, 0]}>
         {lightweightCar ? (
-          <FallbackF1Body isBraking={isBraking} isNight={isNight} />
+          <FallbackF1Body
+            isBraking={isBraking}
+            isNight={isNight}
+            flKnuckleRef={flKnuckleRef}
+            frKnuckleRef={frKnuckleRef}
+            wheelSpinRefs={wheelSpinRefs}
+          />
         ) : (
-          <GLBErrorBoundary fallback={<FallbackF1Body isBraking={isBraking} isNight={isNight} />}>
-            <Suspense fallback={<FallbackF1Body isBraking={isBraking} isNight={isNight} />}>
-              <FerrariF1GLBMesh wheelSpinRefs={wheelSpinRefs} />
+          <GLBErrorBoundary
+            fallback={
+              <FallbackF1Body
+                isBraking={isBraking}
+                isNight={isNight}
+                flKnuckleRef={flKnuckleRef}
+                frKnuckleRef={frKnuckleRef}
+                wheelSpinRefs={wheelSpinRefs}
+              />
+            }
+          >
+            <Suspense
+              fallback={
+                <FallbackF1Body
+                  isBraking={isBraking}
+                  isNight={isNight}
+                  flKnuckleRef={flKnuckleRef}
+                  frKnuckleRef={frKnuckleRef}
+                  wheelSpinRefs={wheelSpinRefs}
+                />
+              }
+            >
+              <FerrariF1GLBMesh
+                flKnuckleRef={flKnuckleRef}
+                frKnuckleRef={frKnuckleRef}
+                wheelSpinRefs={wheelSpinRefs}
+              />
             </Suspense>
           </GLBErrorBoundary>
         )}

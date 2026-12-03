@@ -283,16 +283,53 @@ export function buildTerrainSampler(
     }
   }
 
+  // Uniform 2D spatial hash grid (O(1) local lookup) so terrain generation never blocks main thread during boot
+  const cellSize = 28;
+  const gridOriginX = -680;
+  const gridOriginZ = -680;
+  const gridCols = 48;
+  const buckets = new Map<number, number[]>();
+  for (let i = 0; i < pts.length; i++) {
+    const gx = Math.floor((pts[i].x - gridOriginX) / cellSize);
+    const gz = Math.floor((pts[i].z - gridOriginZ) / cellSize);
+    const key = gz * gridCols + gx;
+    const list = buckets.get(key);
+    if (list) list.push(i);
+    else buckets.set(key, [i]);
+  }
+
   return (wx: number, wz: number): { height: number; roadDist: number; roadY: number } => {
     let bestDistSq = Infinity;
     let bestY = 0;
-    for (let i = 0; i < pts.length; i++) {
-      const dx = wx - pts[i].x;
-      const dz = wz - pts[i].z;
-      const d2 = dx * dx + dz * dz;
-      if (d2 < bestDistSq) {
-        bestDistSq = d2;
-        bestY = pts[i].y;
+    const gx = Math.floor((wx - gridOriginX) / cellSize);
+    const gz = Math.floor((wz - gridOriginZ) / cellSize);
+
+    for (let dzCell = -1; dzCell <= 1; dzCell++) {
+      for (let dxCell = -1; dxCell <= 1; dxCell++) {
+        const list = buckets.get((gz + dzCell) * gridCols + (gx + dxCell));
+        if (!list) continue;
+        for (let k = 0; k < list.length; k++) {
+          const pt = pts[list[k]];
+          const dx = wx - pt.x;
+          const dz = wz - pt.z;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < bestDistSq) {
+            bestDistSq = d2;
+            bestY = pt.y;
+          }
+        }
+      }
+    }
+
+    if (bestDistSq === Infinity) {
+      for (let i = 0; i < pts.length; i++) {
+        const dx = wx - pts[i].x;
+        const dz = wz - pts[i].z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < bestDistSq) {
+          bestDistSq = d2;
+          bestY = pts[i].y;
+        }
       }
     }
     const dist = Math.sqrt(bestDistSq);

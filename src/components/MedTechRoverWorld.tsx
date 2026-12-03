@@ -29,6 +29,7 @@ import {
   Check,
   Play,
   Rewind,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { ProjectItem } from '../data/projects';
 import { getDeviceProfile } from '../utils/deviceTier';
@@ -43,6 +44,14 @@ import {
   getFallbackIndiaWeather,
   getSystemTimeSnapshot,
 } from '../utils/indiaAtmosphere';
+import {
+  VISITOR_LENS_OPTIONS,
+  VisitorLensId,
+  getCircuitSessionGreeting,
+  getInitialVisitorLens,
+  persistVisitorLens,
+  triggerMicroHaptic,
+} from '../utils/neuroPersonalization';
 import { WorldLandmarks } from './world/WorldLandmarks';
 import { F1Car, WHEEL_RADIUS } from './world/F1Car';
 import {
@@ -184,7 +193,9 @@ interface JourneySceneProps {
     inPitLane: boolean,
     nearPitFork: boolean,
     carU: number,
-    carPitT: number
+    carPitT: number,
+    steerDeg: number,
+    brainLimitKmh: number
   ) => void;
   resetSignal: number;
   pitExitSignal?: number;
@@ -396,7 +407,18 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     if (frKnuckleRef.current) frKnuckleRef.current.rotation.y = 0;
 
     onStationChange('about');
-    onTelemetryUpdate(0, Math.round(STATIONS[0].u * 100), true, true, false, false, STATIONS[0].u, 0);
+    onTelemetryUpdate(
+      0,
+      Math.round(STATIONS[0].u * 100),
+      true,
+      true,
+      false,
+      false,
+      STATIONS[0].u,
+      0,
+      0,
+      Math.round(BRAIN_AERO_TOP_SPEED_MPS * 3.6)
+    );
   }, [resetSignal, initPose, trackLut.n, pitLaneGoalRef, currentURef, uTargetRef, travelDirRef, wheelDeltaRef, targetSpeedMpsRef, inputRef, onStationChange, onTelemetryUpdate]);
 
   // Snap car right inside the Pit Stop Box on the side Pit Road whenever exiting Classic Website before pit-exit launch
@@ -421,7 +443,18 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     travelDirRef.current = 0;
     targetSpeedMpsRef.current = NORMAL_MAX_MPS;
     onStationChange('pitstop');
-    onTelemetryUpdate(0, Math.round(PIT_STOP_SPEC.u * 100), true, true, true, false, PIT_STOP_SPEC.u, PIT_BOX_T);
+    onTelemetryUpdate(
+      0,
+      Math.round(PIT_STOP_SPEC.u * 100),
+      true,
+      true,
+      true,
+      false,
+      PIT_STOP_SPEC.u,
+      PIT_BOX_T,
+      0,
+      Math.round(PIT_MAX_MPS * 3.6)
+    );
   }, [pitExitSignal, pitLaneGoalRef, currentURef, uTargetRef, travelDirRef, targetSpeedMpsRef, onStationChange, onTelemetryUpdate]);
 
   useFrame((_state, rawDelta) => {
@@ -560,7 +593,12 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
         if (Math.abs(wheelDeltaRef.current) > 0.0001) {
           const stepDelta = THREE.MathUtils.clamp(wheelDeltaRef.current, -0.12, 0.12);
           wheelDeltaRef.current = 0;
+          // Anchor from live car position whenever reversing scroll/swipe direction so backward never keeps pushing forward
+          const reversingTargetDir =
+            (stepDelta < 0 && travelDirRef.current === 1) ||
+            (stepDelta > 0 && travelDirRef.current === -1);
           const base =
+            !reversingTargetDir &&
             uTargetRef.current !== null &&
             Math.abs(shortestLoopDelta(uTargetRef.current, r.u)) <= 0.22
               ? uTargetRef.current
@@ -583,12 +621,16 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
 
         const prevSpeedMps = r.uVel * curveLength;
         const currentSpeedAbs = Math.abs(prevSpeedMps);
+        const wantsManualReverse = input.backward && !input.forward;
+        if (wantsManualReverse) {
+          uTargetRef.current = null;
+          travelDirRef.current = 0;
+          wheelDeltaRef.current = 0;
+        }
         const wantsReverseTarget =
           travelDirRef.current === -1 && uTargetRef.current !== null && !input.forward;
         const isReversingFlow =
-          (input.backward && !input.forward && prevSpeedMps <= 0.8) ||
-          wantsReverseTarget ||
-          prevSpeedMps < -0.15;
+          wantsManualReverse || wantsReverseTarget || prevSpeedMps < -0.15;
 
         if (!isReversingFlow) {
           usingFreeBrain = true;
@@ -615,28 +657,26 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
             let nextSpeed = prevSpeedMps;
             let dockBlendDist = -1;
 
-            if (input.forward || input.backward) {
+            if (input.forward) {
               uTargetRef.current = null;
               travelDirRef.current = 0;
               targetSpeedMpsRef.current = HYPER_MAX_MPS;
-              const dir = input.forward ? 1 : -1;
               const drag = 0.0028 * prevSpeedMps * prevSpeedMps;
               const enginePush = prevSpeedMps < 35.0 ? 28.0 : prevSpeedMps < 65.0 ? 24.0 : 19.0;
-              const brakingReverse = dir < 0 && prevSpeedMps > 1.2;
-              const manualAccel = brakingReverse ? -42.0 : enginePush - drag;
-              // Think automatically according to road & turns: no fixed limit, governed only by F1 corner grip!
-              const roadSafeCap = dir > 0 ? pilot.optimalSpeedMps : 18.0;
-              if (dir > 0 && prevSpeedMps > roadSafeCap + 1.2) {
+              const manualAccel = Math.max(4.0, enginePush - drag);
+              // Think automatically according to road & turns: governed only by F1 corner grip
+              const roadSafeCap = pilot.optimalSpeedMps;
+              if (prevSpeedMps > roadSafeCap + 1.2) {
                 const trailDecel = Math.min(prevSpeedMps - roadSafeCap, 36.0 * dt);
                 nextSpeed = Math.max(0, prevSpeedMps - trailDecel);
                 r.isBrakingNow = true;
               } else {
                 nextSpeed = THREE.MathUtils.clamp(
-                  prevSpeedMps + dir * manualAccel * dt,
+                  prevSpeedMps + manualAccel * dt,
                   0,
                   roadSafeCap
                 );
-                r.isBrakingNow = brakingReverse || nextSpeed < 1.1;
+                r.isBrakingNow = nextSpeed < 1.1;
               }
               r.longAccel = (nextSpeed - prevSpeedMps) / Math.max(0.001, dt);
             } else if (uTargetRef.current !== null) {
@@ -645,19 +685,24 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
               const err =
                 forwardArc <= 0.02 || forwardArc >= 0.985 ? rawShortest : forwardArc;
               const distMeters = Math.abs(err) * curveLength;
-              const justCrossed = forwardArc >= 0.982 && forwardArc <= 0.9999;
+              const justCrossed = forwardArc >= 0.996 && forwardArc <= 0.9999;
 
-              if ((distMeters < 1.35 && currentSpeedAbs < 3.2) || justCrossed) {
-                const finalU = uTargetRef.current;
-                curve.getPointAt(finalU, scratchPos);
-                curve.getTangentAt(finalU, scratchTan);
-                r.u = finalU;
-                currentURef.current = finalU;
-                r.x = scratchPos.x;
-                r.z = scratchPos.z;
-                r.headingYaw = Math.atan2(-scratchTan.x, -scratchTan.z);
-                updatePostStepTrackPose(trackLut, r.x, r.z, pilotRef.current);
-                r.nearestIdx = pilotRef.current.nearestIdx;
+              if ((distMeters < 0.22 && currentSpeedAbs < 0.85) || justCrossed) {
+                if (justCrossed) {
+                  const finalU = uTargetRef.current;
+                  curve.getPointAt(finalU, scratchPos);
+                  curve.getTangentAt(finalU, scratchTan);
+                  r.u = finalU;
+                  currentURef.current = finalU;
+                  r.x = THREE.MathUtils.lerp(r.x, scratchPos.x, 0.35);
+                  r.z = THREE.MathUtils.lerp(r.z, scratchPos.z, 0.35);
+                  r.headingYaw = wrapAngleRad(
+                    r.headingYaw +
+                      wrapAngleRad(Math.atan2(-scratchTan.x, -scratchTan.z) - r.headingYaw) * 0.45
+                  );
+                  updatePostStepTrackPose(trackLut, r.x, r.z, pilotRef.current);
+                  r.nearestIdx = pilotRef.current.nearestIdx;
+                }
                 r.uVel = 0;
                 r.longAccel = 0;
                 r.isBrakingNow = true;
@@ -685,7 +730,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
                   }
                 } else if (distMeters <= 12.0) {
                   distanceCapMps =
-                    distMeters <= 0.55 ? 0 : Math.sqrt(2 * 20.0 * (distMeters - 0.45));
+                    distMeters <= 0.18 ? 0 : Math.sqrt(2 * 14.0 * Math.max(0, distMeters - 0.14));
                   brakingZone = 3;
                 } else if (distMeters <= 52.0) {
                   distanceCapMps = Math.sqrt(2 * 26.0 * distMeters);
@@ -722,7 +767,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
               }
             } else {
               nextSpeed = prevSpeedMps * Math.exp(-2.8 * dt);
-              if (Math.abs(nextSpeed) < 0.35) nextSpeed = 0;
+              if (Math.abs(nextSpeed) < 0.2) nextSpeed = 0;
               r.longAccel = (nextSpeed - prevSpeedMps) / Math.max(0.001, dt);
               r.isBrakingNow = nextSpeed < 1.1;
             }
@@ -756,12 +801,12 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
                 r.headingYaw = wrapAngleRad(r.headingYaw + yawDiffClamp * 0.35);
               }
 
-              // Final 4.2m precision docking assist onto painted station plate
-              if (dockBlendDist >= 0 && dockBlendDist < 4.2 && uTargetRef.current !== null) {
+              // Final 2.8m precision docking glide onto painted station plate (no discrete jump)
+              if (dockBlendDist >= 0 && dockBlendDist < 2.8 && uTargetRef.current !== null) {
                 curve.getPointAt(uTargetRef.current, scratchPos);
                 curve.getTangentAt(uTargetRef.current, scratchTan);
                 const targetYaw = Math.atan2(-scratchTan.x, -scratchTan.z);
-                const dockW = (1 - dockBlendDist / 4.2) * (1 - Math.exp(-12 * dt));
+                const dockW = (1 - dockBlendDist / 2.8) * (1 - Math.exp(-7.5 * dt));
                 const alongTarget =
                   (r.x - scratchPos.x) * scratchTan.x + (r.z - scratchPos.z) * scratchTan.z;
                 const idealX = scratchPos.x + scratchTan.x * alongTarget;
@@ -783,13 +828,14 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
             r.uVel = 0;
             r.longAccel = 0;
             r.isBrakingNow = true;
+            r.steerFiltered += (0 - r.steerFiltered) * (1 - Math.exp(-8.0 * dt));
             updatePostStepTrackPose(trackLut, r.x, r.z, pilotRef.current);
             r.nearestIdx = pilotRef.current.nearestIdx;
             r.u = pilotRef.current.u;
             currentURef.current = r.u;
           }
         } else {
-          // Smooth reverse 1-station step or manual reverse, continuously synced back to (x, z, headingYaw)
+          // Smooth reverse 1-station step or manual reverse, continuous in (x, z, headingYaw) with zero jump
           const lookSign = -1;
           curve.getTangentAt(r.u, scratchTan);
           curve.getTangentAt(wrapUnit(r.u + lookSign * 0.024), scratchTanMid);
@@ -801,20 +847,22 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
             0,
             1
           );
-          const lookBack = true;
           const MAX_REVERSE_MPS = 24.0;
-          if (input.backward && !input.forward) {
-            uTargetRef.current = null;
-            travelDirRef.current = 0;
-            const revCap = -MAX_REVERSE_MPS;
-            const revAccel = prevSpeedMps > 0 ? 40.0 : 22.0;
-            const nextSpd = THREE.MathUtils.clamp(prevSpeedMps - revAccel * dt, revCap, HYPER_MAX_MPS);
+          if (input.forward && !input.backward) {
+            const nextSpd = Math.min(0, prevSpeedMps + 72.0 * dt);
             r.uVel = nextSpd / curveLength;
             r.longAccel = (nextSpd - prevSpeedMps) / Math.max(0.001, dt);
             r.isBrakingNow = true;
-          } else if (travelDirRef.current === -1 && uTargetRef.current !== null && lookBack) {
+          } else if (wantsManualReverse) {
+            const revCap = -MAX_REVERSE_MPS;
+            const revAccel = prevSpeedMps > 0 ? 72.0 : 26.0;
+            const nextSpd = THREE.MathUtils.clamp(prevSpeedMps - revAccel * dt, revCap, HYPER_MAX_MPS);
+            r.uVel = nextSpd / curveLength;
+            r.longAccel = (nextSpd - prevSpeedMps) / Math.max(0.001, dt);
+            r.isBrakingNow = prevSpeedMps > 0.2;
+          } else if (travelDirRef.current === -1 && uTargetRef.current !== null) {
             if (prevSpeedMps > 0.25) {
-              const nextSpd = Math.max(0, prevSpeedMps - 42.0 * dt);
+              const nextSpd = Math.max(0, prevSpeedMps - 52.0 * dt);
               r.uVel = nextSpd / curveLength;
               r.longAccel = (nextSpd - prevSpeedMps) / Math.max(0.001, dt);
               r.isBrakingNow = true;
@@ -824,9 +872,9 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
               const err =
                 backwardArc <= 0.02 || backwardArc >= 0.96 ? rawShortest : -backwardArc;
               const distMeters = Math.abs(err) * curveLength;
-              const justCrossedRev = backwardArc >= 0.96 && backwardArc <= 0.9999;
+              const justCrossedRev = backwardArc >= 0.996 && backwardArc <= 0.9999;
 
-              if ((distMeters < 1.25 && Math.abs(prevSpeedMps) < 2.8) || justCrossedRev) {
+              if ((distMeters < 0.22 && Math.abs(prevSpeedMps) < 0.85) || justCrossedRev) {
                 r.u = uTargetRef.current;
                 r.uVel = 0;
                 r.longAccel = 0;
@@ -835,7 +883,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
                 travelDirRef.current = 0;
               } else {
                 const safeBrakeCap =
-                  distMeters <= 0.45 ? 0 : Math.sqrt(2 * 10.5 * (distMeters - 0.35));
+                  distMeters <= 0.18 ? 0 : Math.sqrt(2 * 10.5 * Math.max(0, distMeters - 0.14));
                 const cap = Math.min(
                   MAX_REVERSE_MPS * (1 - upcomingCornerSeverity * 0.25),
                   safeBrakeCap
@@ -851,13 +899,13 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
               }
             }
           } else {
-            // Smooth coast/brake to full stop when reverse input released or switching to forward
+            // Smooth coast/brake to full stop when reverse input released
             const brakeStep = Math.min(
               Math.abs(prevSpeedMps),
-              (input.forward || travelDirRef.current === 1 ? 42.0 : 26.0) * dt
+              (input.forward || travelDirRef.current === 1 ? 56.0 : 26.0) * dt
             );
             const nextSpd =
-              Math.abs(prevSpeedMps) < 0.35
+              Math.abs(prevSpeedMps) < 0.25
                 ? 0
                 : prevSpeedMps - Math.sign(prevSpeedMps) * brakeStep;
             r.uVel = nextSpd / curveLength;
@@ -868,9 +916,16 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
           currentURef.current = r.u;
           curve.getPointAt(r.u, scratchPos);
           curve.getTangentAt(r.u, scratchTan);
-          r.x = scratchPos.x;
-          r.z = scratchPos.z;
-          r.headingYaw = Math.atan2(-scratchTan.x, -scratchTan.z);
+          scratchRight.crossVectors(scratchTan, UP_VEC).normalize();
+          const curLat =
+            (r.x - scratchPos.x) * scratchRight.x + (r.z - scratchPos.z) * scratchRight.z;
+          const nextLat = curLat * Math.exp(-3.2 * dt);
+          r.x = scratchPos.x + scratchRight.x * nextLat;
+          r.z = scratchPos.z + scratchRight.z * nextLat;
+          const targetRevYaw = Math.atan2(-scratchTan.x, -scratchTan.z);
+          r.headingYaw = wrapAngleRad(
+            r.headingYaw + wrapAngleRad(targetRevYaw - r.headingYaw) * (1 - Math.exp(-8.5 * dt))
+          );
           updatePostStepTrackPose(trackLut, r.x, r.z, pilotRef.current);
           r.nearestIdx = pilotRef.current.nearestIdx;
         }
@@ -959,8 +1014,17 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     r.wheelSpin -= (signedSpeedMeters * dt) / WHEEL_RADIUS;
     r.distanceTravelled += speedMag * dt;
 
+    // Smooth visual front-tyre steering angle (turns tyres left/right independently before chassis yaw follows)
+    const rawFrontSteer = usingFreeBrain
+      ? r.steerFiltered * BRAIN_MAX_STEER_RAD
+      : THREE.MathUtils.clamp(-turnSigned * 1.15, -BRAIN_MAX_STEER_RAD, BRAIN_MAX_STEER_RAD);
+    const frontSteerRad =
+      speedMag < 0.08 && !input.forward && !input.backward
+        ? 0
+        : THREE.MathUtils.clamp(rawFrontSteer, -BRAIN_MAX_STEER_RAD, BRAIN_MAX_STEER_RAD);
+
     if (carGroupRef.current) {
-      if (usingFreeBrain && !isCrashing) {
+      if (!r.inPitLane && !isCrashing) {
         carGroupRef.current.position.set(r.x, scratchPos.y, r.z);
         carGroupRef.current.rotation.set(0, r.headingYaw - r.driftSlip, 0);
       } else {
@@ -989,6 +1053,19 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
       bodyChassisRef.current.rotation.z +=
         (roll - bodyChassisRef.current.rotation.z) * suspensionBlend;
       bodyChassisRef.current.position.y = heave;
+    }
+
+    // Rotate front steering knuckles (FL/FR) with subtle Ackermann inner-wheel lead
+    const targetFlSteer = frontSteerRad + (frontSteerRad > 0 ? 0.05 * frontSteerRad : 0);
+    const targetFrSteer = frontSteerRad + (frontSteerRad < 0 ? 0.05 * frontSteerRad : 0);
+    const steerVisBlend = 1 - Math.exp(-14 * dt);
+    if (flKnuckleRef.current) {
+      flKnuckleRef.current.rotation.y +=
+        (targetFlSteer - flKnuckleRef.current.rotation.y) * steerVisBlend;
+    }
+    if (frKnuckleRef.current) {
+      frKnuckleRef.current.rotation.y +=
+        (targetFrSteer - frKnuckleRef.current.rotation.y) * steerVisBlend;
     }
 
     for (let i = 0; i < 4; i++) {
@@ -1053,7 +1130,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
       }
     } else {
       for (let i = 0; i < STATIONS.length; i++) {
-        if (Math.abs(shortestLoopDelta(STATIONS[i].u, r.u)) < 0.018) {
+        if (Math.abs(shortestLoopDelta(STATIONS[i].u, r.u)) < 0.009) {
           matchedStation = STATIONS[i].id;
           break;
         }
@@ -1076,7 +1153,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     const isDockedAtStop =
       matchedStation !== null &&
       (r.inPitLane ? pitLaneGoalRef.current !== 'pit_exit' : uTargetRef.current === null) &&
-      Math.abs(signedSpeedMeters) < 1.8 &&
+      Math.abs(signedSpeedMeters) < 0.55 &&
       !input.forward &&
       !input.backward;
 
@@ -1160,7 +1237,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
       camera.lookAt(scratchCurrentLook);
       r.camInitialized = true;
     } else {
-      const camBlend = 1 - Math.exp(-(isDockedAtStop ? 4.2 : 6.0) * dt);
+      const camBlend = 1 - Math.exp(-(isDockedAtStop ? 3.2 : 5.5) * dt);
       camera.position.lerp(scratchCamDesired, camBlend);
       scratchCurrentLook.lerp(scratchLookDesired, camBlend);
       camera.lookAt(scratchCurrentLook);
@@ -1199,6 +1276,10 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
       const nearFork = !r.inPitLane && r.u >= PIT_ENTRY_U - 0.048 && r.u <= PIT_ENTRY_U + 0.004;
       const quantU = Math.round(r.u * 400) / 400;
       const quantPitT = Math.round(r.pitT * 100) / 100;
+      const steerDeg = Math.round(THREE.MathUtils.radToDeg(frontSteerRad));
+      const brainLimitKmh = Math.round(
+        (r.inPitLane ? PIT_MAX_MPS : pilotRef.current.optimalSpeedMps) * 3.6
+      );
       onTelemetryUpdate(
         kmh,
         pct,
@@ -1207,7 +1288,9 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
         r.inPitLane,
         nearFork,
         quantU,
-        quantPitT
+        quantPitT,
+        steerDeg,
+        brainLimitKmh
       );
     }
   });
@@ -1449,6 +1532,10 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   const [timeMenuOpen, setTimeMenuOpen] = useState<boolean>(false);
   const [timePreset, setTimePreset] = useState<TimeOfDayPresetId>('auto');
   const timeMenuRef = useRef<HTMLDivElement | null>(null);
+  const [visitorLens, setVisitorLens] = useState<VisitorLensId>(() => getInitialVisitorLens());
+  const [lensMenuOpen, setLensMenuOpen] = useState<boolean>(false);
+  const lensMenuRef = useRef<HTMLDivElement | null>(null);
+  const [visitedStations, setVisitedStations] = useState<StationId[]>(['about']);
   const [showTour, setShowTour] = useState<boolean>(false);
   const [systemTime, setSystemTime] = useState(() => getSystemTimeSnapshot());
   const [indiaWeather, setIndiaWeather] = useState<IndiaWeatherState>(() =>
@@ -1463,6 +1550,8 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     nearPitFork: false,
     carU: STATIONS[0].u,
     carPitT: 0,
+    steerDeg: 0,
+    brainLimitKmh: Math.round(BRAIN_AERO_TOP_SPEED_MPS * 3.6),
   });
   const [pitArmedUi, setPitArmedUi] = useState(false);
   const [victory, setVictory] = useState<{ phase: SubmitSequencePhase; senderName: string }>({
@@ -1594,14 +1683,20 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!timeMenuOpen) return;
+    if (!timeMenuOpen && !lensMenuOpen) return;
     const onPointerDown = (e: PointerEvent) => {
       if (timeMenuRef.current && !timeMenuRef.current.contains(e.target as Node)) {
         setTimeMenuOpen(false);
       }
+      if (lensMenuRef.current && !lensMenuRef.current.contains(e.target as Node)) {
+        setLensMenuOpen(false);
+      }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setTimeMenuOpen(false);
+      if (e.key === 'Escape') {
+        setTimeMenuOpen(false);
+        setLensMenuOpen(false);
+      }
     };
     document.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('keydown', onKeyDown);
@@ -1609,7 +1704,19 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       document.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [timeMenuOpen]);
+  }, [timeMenuOpen, lensMenuOpen]);
+
+  const activeLens = useMemo(
+    () => VISITOR_LENS_OPTIONS.find((l) => l.id === visitorLens) ?? VISITOR_LENS_OPTIONS[0],
+    [visitorLens]
+  );
+
+  const handleSelectLens = useCallback((lens: VisitorLensId) => {
+    setVisitorLens(lens);
+    persistVisitorLens(lens);
+    setLensMenuOpen(false);
+    triggerMicroHaptic(10);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1642,6 +1749,11 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     [effectiveTime, indiaWeather]
   );
   const isNight = !atmosphere.isDaylightUI;
+  const sessionGreeting = useMemo(
+    () => getCircuitSessionGreeting(atmosphere.phase),
+    [atmosphere.phase]
+  );
+  const visitedSet = useMemo(() => new Set<StationId>(visitedStations), [visitedStations]);
 
   const inputRef = useRef<RailDriveInput>({
     forward: false,
@@ -1684,6 +1796,13 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     (stationId: StationId | null) => {
       setActiveStationId(stationId);
       if (stationId) {
+        if (stationId !== 'pitstop') {
+          setVisitedStations((prev) => {
+            if (prev.includes(stationId)) return prev;
+            triggerMicroHaptic(8);
+            return [...prev, stationId];
+          });
+        }
         setLeftTvMinimized(false);
         setMobileSheetMinimized(false);
         if (stationId === 'pitstop' && pendingPitEnterRef.current) {
@@ -1708,7 +1827,9 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       inPitLane: boolean,
       nearPitFork: boolean,
       carU: number,
-      carPitT: number
+      carPitT: number,
+      steerDeg: number,
+      brainLimitKmh: number
     ) => {
       setTelemetry((prev) =>
         prev.speedKmh === speedKmh &&
@@ -1718,7 +1839,9 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         prev.inPitLane === inPitLane &&
         prev.nearPitFork === nearPitFork &&
         prev.carU === carU &&
-        prev.carPitT === carPitT
+        prev.carPitT === carPitT &&
+        prev.steerDeg === steerDeg &&
+        prev.brainLimitKmh === brainLimitKmh
           ? prev
           : {
               speedKmh,
@@ -1729,6 +1852,8 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
               nearPitFork,
               carU,
               carPitT,
+              steerDeg,
+              brainLimitKmh,
             }
       );
       if (!nearPitFork && pitLaneGoalRef.current !== 'pit_stop') {
@@ -1770,7 +1895,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         const uNow = currentURef.current;
         const forwardArc = ((station.u - uNow) % 1 + 1) % 1;
         const backwardArc = ((uNow - station.u) % 1 + 1) % 1;
-        if (!forceOverdrive && backwardArc > 0.005 && backwardArc <= 0.19) {
+        if (!forceOverdrive && backwardArc > 0.005 && backwardArc <= 0.35) {
           travelDirRef.current = -1;
           targetSpeedMpsRef.current = NORMAL_MAX_MPS;
         } else {
@@ -2301,7 +2426,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
           <button
             type="button"
             onClick={handleReplayBoot}
-            title="Replay intro loading screen"
+            title={`${sessionGreeting} · Replay intro loading screen`}
             className="flex items-center gap-1.5 sm:gap-2 transition-transform active:scale-[0.98]"
           >
             <span className="w-6 h-5 rounded overflow-hidden border border-white/25 shrink-0 block">
@@ -2347,6 +2472,9 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         >
           {STATIONS.map((s) => {
             const isActive = activeStationId === s.id;
+            const isVisited = visitedSet.has(s.id);
+            const isPriority =
+              visitorLens === 'recruiter' && activeLens.priorityStations.includes(s.id);
             return (
               <button
                 key={s.id}
@@ -2363,16 +2491,139 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                 }`}
               >
                 <span
-                  className="w-2 h-2 rounded-full"
-                  style={{ backgroundColor: s.accentHex, opacity: isActive ? 1 : 0.65 }}
+                  className="w-2 h-2 rounded-full transition-transform duration-300"
+                  style={{
+                    backgroundColor: s.accentHex,
+                    opacity: isActive ? 1 : isVisited || isPriority ? 0.9 : 0.45,
+                  }}
                 />
-                {s.shortLabel}
+                <span>{s.shortLabel}</span>
+                {isPriority && !isActive && (
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${isNight ? 'bg-amber-400' : 'bg-amber-500'}`}
+                    aria-hidden="true"
+                  />
+                )}
               </button>
             );
           })}
         </nav>
 
         <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div ref={lensMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setLensMenuOpen((open) => !open)}
+              aria-expanded={lensMenuOpen}
+              aria-haspopup="menu"
+              aria-label={`Experience lens: ${activeLens.label}. Tap to personalize view`}
+              title={`${sessionGreeting} · ${activeLens.label} (${visitedStations.length}/6 sectors explored)`}
+              style={pillStyle}
+              className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-2xl backdrop-blur-2xl text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform duration-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${glassPillCls}`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="hidden lg:inline">{activeLens.label.split(' ')[0]}</span>
+              <span
+                className={`hidden sm:inline text-[10px] font-medium tabular-nums ${subtleText}`}
+              >
+                {visitedStations.length}/6
+              </span>
+            </button>
+
+            <AnimatePresence>
+              {lensMenuOpen && (
+                <motion.div
+                  role="menu"
+                  aria-label="Personalize portfolio experience"
+                  initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  style={sheetStyle}
+                  className={`absolute right-0 mt-2 w-64 sm:w-72 p-2.5 rounded-2xl backdrop-blur-2xl shadow-2xl border z-50 space-y-2 ${
+                    isNight
+                      ? 'border-white/15 text-neutral-100'
+                      : 'border-slate-200 text-slate-900'
+                  }`}
+                >
+                  <div className="flex items-center justify-between px-1">
+                    <span className={`text-[10px] font-semibold uppercase tracking-wider ${subtleText}`}>
+                      {sessionGreeting}
+                    </span>
+                    <span className={`text-[10px] font-semibold tabular-nums ${mutedText}`}>
+                      {visitedStations.length}/6 Explored
+                    </span>
+                  </div>
+
+                  <div className="h-1 w-full rounded-full bg-current/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                      style={{ width: `${Math.round((visitedStations.length / STATIONS.length) * 100)}%` }}
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    {VISITOR_LENS_OPTIONS.map((option) => {
+                      const isSelected = visitorLens === option.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={isSelected}
+                          onClick={() => handleSelectLens(option.id)}
+                          className={`w-full flex items-start justify-between gap-2 px-2.5 py-2 rounded-xl text-left transition-colors duration-200 active:scale-[0.98] ${
+                            isSelected
+                              ? isNight
+                                ? 'bg-white text-slate-950 font-semibold'
+                                : 'bg-slate-900 text-white font-semibold'
+                              : isNight
+                                ? 'hover:bg-white/10 text-neutral-200'
+                                : 'hover:bg-slate-100 text-slate-800'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="text-[12px] font-semibold leading-tight">
+                              {option.label}
+                            </div>
+                            <div
+                              className={`text-[10px] leading-snug mt-0.5 ${
+                                isSelected
+                                  ? isNight
+                                    ? 'text-slate-700'
+                                    : 'text-slate-300'
+                                  : subtleText
+                              }`}
+                            >
+                              {option.tagline}
+                            </div>
+                          </div>
+                          {isSelected && <Check className="w-3.5 h-3.5 shrink-0 mt-0.5" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {visitorLens === 'recruiter' && (
+                    <div className={`pt-1.5 border-t ${isNight ? 'border-white/10' : 'border-slate-200'}`}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLensMenuOpen(false);
+                          const exp = STATIONS.find((s) => s.id === 'experience');
+                          if (exp) goToStation(exp);
+                        }}
+                        className={`w-full px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-center transition-transform active:scale-[0.98] ${primaryBtn}`}
+                      >
+                        Jump to Robotics &amp; Clinical Roles
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
           <div ref={timeMenuRef} className="relative">
             <button
               type="button"
@@ -3123,6 +3374,21 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
           </div>
         </div>
       </div>
+
+      {/* AI / TECH HUD TELEMETRY PILL (Personalized view for engineering visitors) */}
+      {activeLens.showNeuralTelemetry && victory.phase === 'idle' && !isExpanded && (
+        <div
+          style={pillStyle}
+          className={`pointer-events-none fixed bottom-[70px] sm:bottom-[68px] xl:bottom-6 right-2.5 sm:right-4 z-30 hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-2xl backdrop-blur-2xl text-[11px] font-medium tabular-nums ${glassPillCls}`}
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+          <span>Steer {telemetry.steerDeg >= 0 ? `+${telemetry.steerDeg}` : telemetry.steerDeg}°</span>
+          <span className={`h-3 w-px ${isNight ? 'bg-white/20' : 'bg-slate-300'}`} />
+          <span>Corner Cap {telemetry.brainLimitKmh} km/h</span>
+          <span className={`h-3 w-px ${isNight ? 'bg-white/20' : 'bg-slate-300'}`} />
+          <span className={subtleText}>{visitedStations.length}/6 Explored</span>
+        </div>
+      )}
 
       {/* FULL-SCREEN APPLE KEYNOTE STATION REVEAL OVERLAY */}
       <AnimatePresence>

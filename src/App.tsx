@@ -44,7 +44,7 @@ function App() {
         }
         return 'holding';
       });
-    }, 760);
+    }, 820);
 
     const tFailSafe = window.setTimeout(() => {
       sceneReadyRef.current = true;
@@ -61,8 +61,8 @@ function App() {
   const handleSceneReady = useCallback(() => {
     sceneReadyRef.current = true;
     const elapsed = performance.now() - loaderStartRef.current;
-    if (elapsed >= 760) {
-      triggerExitSequence();
+    if (elapsed >= 820) {
+      window.setTimeout(() => triggerExitSequence(), 90);
     }
   }, [triggerExitSequence]);
 
