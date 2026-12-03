@@ -777,7 +777,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
 
             // Smooth filtered AI Neural Pilot steering + strict barrier clearance clamp
             r.steerFiltered +=
-              (pilot.steerCmd - r.steerFiltered) * (1 - Math.exp(-12.0 * dt));
+              (pilot.steerCmd - r.steerFiltered) * (1 - Math.exp(-8.5 * dt));
             const steerAngleRad =
               THREE.MathUtils.clamp(r.steerFiltered, -1, 1) * BRAIN_MAX_STEER_RAD;
             const avgSpd = 0.5 * (Math.max(0, prevSpeedMps) + nextSpeed);
@@ -988,40 +988,34 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     const turnSigned =
       (scratchTanAhead.x - scratchTan.x) * scratchRight.x +
       (scratchTanAhead.z - scratchTan.z) * scratchRight.z;
-    const absTurn = Math.abs(turnSigned);
     const isHighSpeed = !r.inPitLane && speedMag >= 38.0;
-    const sharpExcess = isHighSpeed ? Math.max(0, absTurn - 0.24) : 0;
-    const speedFactor = isHighSpeed ? Math.min(1.25, (speedMag - 34.0) / 18.0) : 0;
-    const dirSign = signedSpeedMeters >= 0 ? 1 : 0;
-    const targetDriftSlip = THREE.MathUtils.clamp(
-      Math.sign(turnSigned) * sharpExcess * 1.35 * speedFactor * dirSign,
-      -0.28,
-      0.28
-    );
-    r.driftSlip += (targetDriftSlip - r.driftSlip) * (1 - Math.exp(-9.5 * dt));
+    const speedFactor = isHighSpeed ? Math.min(1.0, (speedMag - 34.0) / 22.0) : 0;
+    // Pure high-downforce mechanical grip: eliminate artificial lateral drift slip so car never crabs/drags sideways
+    r.driftSlip += (0 - r.driftSlip) * (1 - Math.exp(-12.0 * dt));
+    if (Math.abs(r.driftSlip) < 0.001) r.driftSlip = 0;
 
     const yaw = usingFreeBrain ? r.headingYaw : Math.atan2(-scratchTan.x, -scratchTan.z);
     const slopePitch = Math.asin(Math.max(-0.5, Math.min(0.5, scratchTan.y)));
-    const isDrifting = Math.abs(r.driftSlip) > 0.04 && speedMag > 11.0;
+    const isDrifting = false;
     const isCrashing = crashPhase === 'crashed';
 
     const trackOffset = usingFreeBrain
       ? 0
       : isCrashing
         ? THREE.MathUtils.clamp(activeOffset + r.crashLateral, -3.2, 3.25)
-        : THREE.MathUtils.clamp(activeOffset - Math.sin(r.driftSlip) * 0.45, -2.1, 2.1);
+        : 0;
 
     r.wheelSpin -= (signedSpeedMeters * dt) / WHEEL_RADIUS;
     r.distanceTravelled += speedMag * dt;
 
-    // Smooth visual front-tyre steering angle (turns tyres left/right independently before chassis yaw follows)
+    // Smooth visual front-tyre steering angle (turns tyres smoothly with Ackermann response & zero flutter)
     const rawFrontSteer = usingFreeBrain
-      ? r.steerFiltered * BRAIN_MAX_STEER_RAD
-      : THREE.MathUtils.clamp(-turnSigned * 1.15, -BRAIN_MAX_STEER_RAD, BRAIN_MAX_STEER_RAD);
+      ? r.steerFiltered * BRAIN_MAX_STEER_RAD * 0.72
+      : THREE.MathUtils.clamp(-turnSigned * 0.85, -BRAIN_MAX_STEER_RAD, BRAIN_MAX_STEER_RAD);
     const frontSteerRad =
-      speedMag < 0.08 && !input.forward && !input.backward
+      (speedMag < 0.12 && !input.forward && !input.backward) || Math.abs(rawFrontSteer) < 0.004
         ? 0
-        : THREE.MathUtils.clamp(rawFrontSteer, -BRAIN_MAX_STEER_RAD, BRAIN_MAX_STEER_RAD);
+        : THREE.MathUtils.clamp(rawFrontSteer, -BRAIN_MAX_STEER_RAD * 0.78, BRAIN_MAX_STEER_RAD * 0.78);
 
     if (carGroupRef.current) {
       if (!r.inPitLane && !isCrashing) {
@@ -1058,7 +1052,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     // Rotate front steering knuckles (FL/FR) with subtle Ackermann inner-wheel lead
     const targetFlSteer = frontSteerRad + (frontSteerRad > 0 ? 0.05 * frontSteerRad : 0);
     const targetFrSteer = frontSteerRad + (frontSteerRad < 0 ? 0.05 * frontSteerRad : 0);
-    const steerVisBlend = 1 - Math.exp(-14 * dt);
+    const steerVisBlend = 1 - Math.exp(-10.0 * dt);
     if (flKnuckleRef.current) {
       flKnuckleRef.current.rotation.y +=
         (targetFlSteer - flKnuckleRef.current.rotation.y) * steerVisBlend;
@@ -1074,29 +1068,30 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     }
 
     r.dustCooldown -= dt;
+    const wetSprayActive = !isCrashing && atmosphere.rainIntensity > 0.2 && speedMag > 16.0;
     if (
       (isCrashing && crashClockRef.current < 2.2 && r.dustCooldown <= 0) ||
-      (!isCrashing && speedMag > 8.0 && r.dustCooldown <= 0)
+      (wetSprayActive && r.dustCooldown <= 0)
     ) {
-      r.dustCooldown = isCrashing ? 0.014 : isDrifting ? 0.013 : 0.032;
-      const tireTrackHalf = isCrashing ? 0.65 : isDrifting ? 0.84 : 0.56;
+      r.dustCooldown = isCrashing ? 0.014 : 0.028;
+      const tireTrackHalf = isCrashing ? 0.65 : 0.56;
       const side = (dustCursorRef.current % 2 === 0 ? tireTrackHalf : -tireTrackHalf) + trackOffset;
       const driftSlideVel = isCrashing
         ? (Math.random() - 0.5) * 2.4
-        : -Math.sign(r.driftSlip || 1) * (isDrifting ? 1.8 : 0.15);
+        : (Math.random() - 0.5) * 0.25;
       const pt = dustPool[dustCursorRef.current];
       pt.x = scratchPos.x - scratchTan.x * (isCrashing ? 0.2 : 2.15) + scratchRight.x * side;
       pt.y = scratchPos.y + (isCrashing ? 0.35 : 0.13);
       pt.z = scratchPos.z - scratchTan.z * (isCrashing ? 0.2 : 2.15) + scratchRight.z * side;
       pt.vx =
-        (isCrashing ? (Math.random() - 0.5) * 1.8 : -scratchTan.x * 1.5) +
+        (isCrashing ? (Math.random() - 0.5) * 1.8 : -scratchTan.x * 1.4) +
         scratchRight.x * driftSlideVel;
-      pt.vy = (isCrashing ? 1.65 : isDrifting ? 0.95 : 0.45) + Math.random() * 0.55;
+      pt.vy = (isCrashing ? 1.65 : 0.55) + Math.random() * 0.45;
       pt.vz =
-        (isCrashing ? (Math.random() - 0.5) * 1.8 : -scratchTan.z * 1.5) +
+        (isCrashing ? (Math.random() - 0.5) * 1.8 : -scratchTan.z * 1.4) +
         scratchRight.z * driftSlideVel;
       pt.age = 0;
-      pt.maxAge = isCrashing ? 0.85 : isDrifting ? 0.52 : 0.32;
+      pt.maxAge = isCrashing ? 0.85 : isDrifting ? 0.52 : 0.28;
       dustCursorRef.current = (dustCursorRef.current + 1) % dustCapacity;
     }
 

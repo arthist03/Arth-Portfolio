@@ -127,17 +127,18 @@ const FerrariF1GLBMesh: React.FC<{
     const clone = scene.clone(true);
     clone.updateMatrixWorld(true);
 
-    // Group wheel tire + rim meshes per corner so each wheel spins around its axle,
-    // and wrap front wheels + calipers inside steering knuckles for authentic Y steering.
+    // Group wheel tire + rim meshes per corner cleanly so each wheel spins concentrically around
+    // its true cambered/toed spindle axis, eliminating eccentric/camber wobble.
     const cornerPrefixes: {
       key: 'RF' | 'LF' | 'RR' | 'LR';
       meshes: THREE.Mesh[];
       calipers: THREE.Mesh[];
+      treadMesh: THREE.Mesh | null;
     }[] = [
-      { key: 'LF', meshes: [], calipers: [] },
-      { key: 'RF', meshes: [], calipers: [] },
-      { key: 'LR', meshes: [], calipers: [] },
-      { key: 'RR', meshes: [], calipers: [] },
+      { key: 'LF', meshes: [], calipers: [], treadMesh: null },
+      { key: 'RF', meshes: [], calipers: [], treadMesh: null },
+      { key: 'LR', meshes: [], calipers: [], treadMesh: null },
+      { key: 'RR', meshes: [], calipers: [], treadMesh: null },
     ];
 
     clone.traverse((obj) => {
@@ -155,14 +156,29 @@ const FerrariF1GLBMesh: React.FC<{
       }
 
       const n = obj.name.toUpperCase();
-      if (n.includes('CALIPER')) {
+      // Prevent Z-fighting flicker between static RIM_* covers and duplicate RIM_BLUR_* overlays
+      if (n.startsWith('RIM_BLUR_')) {
+        if (!n.includes('_LF') || n.endsWith('_RIM_0')) {
+          obj.visible = false;
+          return;
+        }
+      }
+
+      if (n.startsWith('CALIPER_')) {
         if (n.includes('_LF')) cornerPrefixes[0].calipers.push(obj);
         else if (n.includes('_RF')) cornerPrefixes[1].calipers.push(obj);
-      } else if (n.includes('TYRE_') || n.includes('RIM_')) {
-        if (n.includes('_LF')) cornerPrefixes[0].meshes.push(obj);
-        else if (n.includes('_RF')) cornerPrefixes[1].meshes.push(obj);
-        else if (n.includes('_LR')) cornerPrefixes[2].meshes.push(obj);
-        else if (n.includes('_RR')) cornerPrefixes[3].meshes.push(obj);
+      } else if (n.startsWith('TYRE_') || n.startsWith('RIM_')) {
+        let idx = -1;
+        if (n.includes('_LF')) idx = 0;
+        else if (n.includes('_RF')) idx = 1;
+        else if (n.includes('_LR')) idx = 2;
+        else if (n.includes('_RR')) idx = 3;
+        if (idx >= 0) {
+          cornerPrefixes[idx].meshes.push(obj);
+          if (n.startsWith('TYRE_') && n.includes('TREAD')) {
+            cornerPrefixes[idx].treadMesh = obj;
+          }
+        }
       }
     });
 
@@ -170,17 +186,93 @@ const FerrariF1GLBMesh: React.FC<{
     let frontLeftKnuckle: THREE.Group | null = null;
     let frontRightKnuckle: THREE.Group | null = null;
     const box = new THREE.Box3();
-    const cornerBox = new THREE.Box3();
     const center = new THREE.Vector3();
+    const tmpVert = new THREE.Vector3();
+    const xAxis = new THREE.Vector3(1, 0, 0);
+    const axleDir = new THREE.Vector3(1, 0, 0);
+
+    const computeWheelAxle = (tread: THREE.Mesh): THREE.Vector3 => {
+      const posAttr = tread.geometry.attributes.position;
+      if (!posAttr || posAttr.count < 12) return new THREE.Vector3(1, 0, 0);
+      tread.updateMatrixWorld(true);
+      const step = Math.max(1, Math.floor(posAttr.count / 900));
+      let mx = 0;
+      let my = 0;
+      let mz = 0;
+      let count = 0;
+      for (let i = 0; i < posAttr.count; i += step) {
+        tmpVert.fromBufferAttribute(posAttr, i).applyMatrix4(tread.matrixWorld);
+        mx += tmpVert.x;
+        my += tmpVert.y;
+        mz += tmpVert.z;
+        count++;
+      }
+      mx /= count;
+      my /= count;
+      mz /= count;
+      let cxx = 0;
+      let cxy = 0;
+      let cxz = 0;
+      let cyy = 0;
+      let cyz = 0;
+      let czz = 0;
+      for (let i = 0; i < posAttr.count; i += step) {
+        tmpVert.fromBufferAttribute(posAttr, i).applyMatrix4(tread.matrixWorld);
+        const dx = tmpVert.x - mx;
+        const dy = tmpVert.y - my;
+        const dz = tmpVert.z - mz;
+        cxx += dx * dx;
+        cxy += dx * dy;
+        cxz += dx * dz;
+        cyy += dy * dy;
+        cyz += dy * dz;
+        czz += dz * dz;
+      }
+      const varAlong = (ay: number, az: number) => {
+        const len = Math.hypot(1, ay, az);
+        const nx = 1 / len;
+        const ny = ay / len;
+        const nz = az / len;
+        return (
+          nx * (cxx * nx + cxy * ny + cxz * nz) +
+          ny * (cxy * nx + cyy * ny + cyz * nz) +
+          nz * (cxz * nx + cyz * ny + czz * nz)
+        );
+      };
+      let bestY = 0;
+      let bestZ = 0;
+      let bestV = Infinity;
+      for (let ay = -0.18; ay <= 0.18; ay += 0.01) {
+        for (let az = -0.18; az <= 0.18; az += 0.01) {
+          const v = varAlong(ay, az);
+          if (v < bestV) {
+            bestV = v;
+            bestY = ay;
+            bestZ = az;
+          }
+        }
+      }
+      const cy = bestY;
+      const cz = bestZ;
+      for (let ay = cy - 0.012; ay <= cy + 0.012; ay += 0.0005) {
+        for (let az = cz - 0.012; az <= cz + 0.012; az += 0.0005) {
+          const v = varAlong(ay, az);
+          if (v < bestV) {
+            bestV = v;
+            bestY = ay;
+            bestZ = az;
+          }
+        }
+      }
+      return new THREE.Vector3(1, bestY, bestZ).normalize();
+    };
 
     cornerPrefixes.forEach((corner) => {
       if (corner.meshes.length === 0) return;
-      cornerBox.makeEmpty();
-      corner.meshes.forEach((m) => {
-        box.setFromObject(m);
-        cornerBox.union(box);
-      });
-      cornerBox.getCenter(center);
+      const refMesh = corner.treadMesh ?? corner.meshes[0];
+      box.setFromObject(refMesh);
+      box.getCenter(center);
+      axleDir.copy(computeWheelAxle(refMesh));
 
       if (corner.key === 'LF' || corner.key === 'RF') {
         const knuckle = new THREE.Group();
@@ -193,10 +285,17 @@ const FerrariF1GLBMesh: React.FC<{
           knuckle.attach(c);
         });
 
+        const axisHolder = new THREE.Group();
+        axisHolder.name = `wheel_axle_${corner.key}`;
+        axisHolder.position.set(0, 0, 0);
+        axisHolder.quaternion.setFromUnitVectors(xAxis, axleDir);
+        knuckle.add(axisHolder);
+        axisHolder.updateMatrixWorld(true);
+
         const pivot = new THREE.Group();
         pivot.name = `wheel_pivot_${corner.key}`;
         pivot.position.set(0, 0, 0);
-        knuckle.add(pivot);
+        axisHolder.add(pivot);
         pivot.updateMatrixWorld(true);
 
         corner.meshes.forEach((m) => {
@@ -207,10 +306,17 @@ const FerrariF1GLBMesh: React.FC<{
         if (corner.key === 'LF') frontLeftKnuckle = knuckle;
         else frontRightKnuckle = knuckle;
       } else {
+        const axisHolder = new THREE.Group();
+        axisHolder.name = `wheel_axle_${corner.key}`;
+        axisHolder.position.copy(center);
+        axisHolder.quaternion.setFromUnitVectors(xAxis, axleDir);
+        clone.add(axisHolder);
+        axisHolder.updateMatrixWorld(true);
+
         const pivot = new THREE.Group();
         pivot.name = `wheel_pivot_${corner.key}`;
-        pivot.position.copy(center);
-        clone.add(pivot);
+        pivot.position.set(0, 0, 0);
+        axisHolder.add(pivot);
         pivot.updateMatrixWorld(true);
         corner.meshes.forEach((m) => {
           pivot.attach(m);
