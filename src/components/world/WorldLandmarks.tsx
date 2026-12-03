@@ -814,7 +814,7 @@ const PitLaneComplex3D: React.FC<{
             </group>
           ))}
           {/* Semi-transparent Mesh Catch Fence Panel Above Concrete Wall */}
-          <mesh position={[0, 1.85, 0]}>
+          <mesh position={[0, 1.85, 0]} rotation={[0, Math.PI / 2, 0]}>
             <planeGeometry args={[39.2, 2.0]} />
             <meshBasicMaterial
               color="#94a3b8"
