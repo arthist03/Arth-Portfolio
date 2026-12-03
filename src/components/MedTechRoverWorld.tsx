@@ -3434,7 +3434,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
             )}
         </AnimatePresence>
 
-        <div className={`${profile.isTouch ? 'flex' : 'flex xl:hidden'} pointer-events-auto w-full max-w-md items-center justify-between gap-1.5`}>
+        <div className="flex xl:hidden pointer-events-auto w-full max-w-md items-center justify-between gap-1.5">
           <button
             type="button"
             onClick={() => stepStation(-1)}
