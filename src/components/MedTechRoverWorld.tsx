@@ -29,7 +29,6 @@ import {
   Check,
   Play,
   Rewind,
-  SlidersHorizontal,
 } from 'lucide-react';
 import { ProjectItem } from '../data/projects';
 import { getDeviceProfile } from '../utils/deviceTier';
@@ -44,14 +43,6 @@ import {
   getFallbackIndiaWeather,
   getSystemTimeSnapshot,
 } from '../utils/indiaAtmosphere';
-import {
-  VISITOR_LENS_OPTIONS,
-  VisitorLensId,
-  getCircuitSessionGreeting,
-  getInitialVisitorLens,
-  persistVisitorLens,
-  triggerMicroHaptic,
-} from '../utils/neuroPersonalization';
 import { WorldLandmarks } from './world/WorldLandmarks';
 import { F1Car, WHEEL_RADIUS } from './world/F1Car';
 import {
@@ -193,9 +184,7 @@ interface JourneySceneProps {
     inPitLane: boolean,
     nearPitFork: boolean,
     carU: number,
-    carPitT: number,
-    steerDeg: number,
-    brainLimitKmh: number
+    carPitT: number
   ) => void;
   resetSignal: number;
   pitExitSignal?: number;
@@ -407,18 +396,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     if (frKnuckleRef.current) frKnuckleRef.current.rotation.y = 0;
 
     onStationChange('about');
-    onTelemetryUpdate(
-      0,
-      Math.round(STATIONS[0].u * 100),
-      true,
-      true,
-      false,
-      false,
-      STATIONS[0].u,
-      0,
-      0,
-      Math.round(BRAIN_AERO_TOP_SPEED_MPS * 3.6)
-    );
+    onTelemetryUpdate(0, Math.round(STATIONS[0].u * 100), true, true, false, false, STATIONS[0].u, 0);
   }, [resetSignal, initPose, trackLut.n, pitLaneGoalRef, currentURef, uTargetRef, travelDirRef, wheelDeltaRef, targetSpeedMpsRef, inputRef, onStationChange, onTelemetryUpdate]);
 
   // Snap car right inside the Pit Stop Box on the side Pit Road whenever exiting Classic Website before pit-exit launch
@@ -443,18 +421,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     travelDirRef.current = 0;
     targetSpeedMpsRef.current = NORMAL_MAX_MPS;
     onStationChange('pitstop');
-    onTelemetryUpdate(
-      0,
-      Math.round(PIT_STOP_SPEC.u * 100),
-      true,
-      true,
-      true,
-      false,
-      PIT_STOP_SPEC.u,
-      PIT_BOX_T,
-      0,
-      Math.round(PIT_MAX_MPS * 3.6)
-    );
+    onTelemetryUpdate(0, Math.round(PIT_STOP_SPEC.u * 100), true, true, true, false, PIT_STOP_SPEC.u, PIT_BOX_T);
   }, [pitExitSignal, pitLaneGoalRef, currentURef, uTargetRef, travelDirRef, targetSpeedMpsRef, onStationChange, onTelemetryUpdate]);
 
   useFrame((_state, rawDelta) => {
@@ -1271,10 +1238,6 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
       const nearFork = !r.inPitLane && r.u >= PIT_ENTRY_U - 0.048 && r.u <= PIT_ENTRY_U + 0.004;
       const quantU = Math.round(r.u * 400) / 400;
       const quantPitT = Math.round(r.pitT * 100) / 100;
-      const steerDeg = Math.round(THREE.MathUtils.radToDeg(frontSteerRad));
-      const brainLimitKmh = Math.round(
-        (r.inPitLane ? PIT_MAX_MPS : pilotRef.current.optimalSpeedMps) * 3.6
-      );
       onTelemetryUpdate(
         kmh,
         pct,
@@ -1283,9 +1246,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
         r.inPitLane,
         nearFork,
         quantU,
-        quantPitT,
-        steerDeg,
-        brainLimitKmh
+        quantPitT
       );
     }
   });
@@ -1527,10 +1488,6 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   const [timeMenuOpen, setTimeMenuOpen] = useState<boolean>(false);
   const [timePreset, setTimePreset] = useState<TimeOfDayPresetId>('auto');
   const timeMenuRef = useRef<HTMLDivElement | null>(null);
-  const [visitorLens, setVisitorLens] = useState<VisitorLensId>(() => getInitialVisitorLens());
-  const [lensMenuOpen, setLensMenuOpen] = useState<boolean>(false);
-  const lensMenuRef = useRef<HTMLDivElement | null>(null);
-  const [visitedStations, setVisitedStations] = useState<StationId[]>(['about']);
   const [showTour, setShowTour] = useState<boolean>(false);
   const [systemTime, setSystemTime] = useState(() => getSystemTimeSnapshot());
   const [indiaWeather, setIndiaWeather] = useState<IndiaWeatherState>(() =>
@@ -1545,8 +1502,6 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     nearPitFork: false,
     carU: STATIONS[0].u,
     carPitT: 0,
-    steerDeg: 0,
-    brainLimitKmh: Math.round(BRAIN_AERO_TOP_SPEED_MPS * 3.6),
   });
   const [pitArmedUi, setPitArmedUi] = useState(false);
   const [victory, setVictory] = useState<{ phase: SubmitSequencePhase; senderName: string }>({
@@ -1678,20 +1633,14 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!timeMenuOpen && !lensMenuOpen) return;
+    if (!timeMenuOpen) return;
     const onPointerDown = (e: PointerEvent) => {
       if (timeMenuRef.current && !timeMenuRef.current.contains(e.target as Node)) {
         setTimeMenuOpen(false);
       }
-      if (lensMenuRef.current && !lensMenuRef.current.contains(e.target as Node)) {
-        setLensMenuOpen(false);
-      }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setTimeMenuOpen(false);
-        setLensMenuOpen(false);
-      }
+      if (e.key === 'Escape') setTimeMenuOpen(false);
     };
     document.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('keydown', onKeyDown);
@@ -1699,19 +1648,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       document.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [timeMenuOpen, lensMenuOpen]);
-
-  const activeLens = useMemo(
-    () => VISITOR_LENS_OPTIONS.find((l) => l.id === visitorLens) ?? VISITOR_LENS_OPTIONS[0],
-    [visitorLens]
-  );
-
-  const handleSelectLens = useCallback((lens: VisitorLensId) => {
-    setVisitorLens(lens);
-    persistVisitorLens(lens);
-    setLensMenuOpen(false);
-    triggerMicroHaptic(10);
-  }, []);
+  }, [timeMenuOpen]);
 
   useEffect(() => {
     let active = true;
@@ -1744,11 +1681,6 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     [effectiveTime, indiaWeather]
   );
   const isNight = !atmosphere.isDaylightUI;
-  const sessionGreeting = useMemo(
-    () => getCircuitSessionGreeting(atmosphere.phase),
-    [atmosphere.phase]
-  );
-  const visitedSet = useMemo(() => new Set<StationId>(visitedStations), [visitedStations]);
 
   const inputRef = useRef<RailDriveInput>({
     forward: false,
@@ -1791,12 +1723,12 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     (stationId: StationId | null) => {
       setActiveStationId(stationId);
       if (stationId) {
-        if (stationId !== 'pitstop') {
-          setVisitedStations((prev) => {
-            if (prev.includes(stationId)) return prev;
-            triggerMicroHaptic(8);
-            return [...prev, stationId];
-          });
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          try {
+            navigator.vibrate(8);
+          } catch {
+            // Ignore vibration restriction before gesture
+          }
         }
         setLeftTvMinimized(false);
         setMobileSheetMinimized(false);
@@ -1822,9 +1754,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       inPitLane: boolean,
       nearPitFork: boolean,
       carU: number,
-      carPitT: number,
-      steerDeg: number,
-      brainLimitKmh: number
+      carPitT: number
     ) => {
       setTelemetry((prev) =>
         prev.speedKmh === speedKmh &&
@@ -1834,9 +1764,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         prev.inPitLane === inPitLane &&
         prev.nearPitFork === nearPitFork &&
         prev.carU === carU &&
-        prev.carPitT === carPitT &&
-        prev.steerDeg === steerDeg &&
-        prev.brainLimitKmh === brainLimitKmh
+        prev.carPitT === carPitT
           ? prev
           : {
               speedKmh,
@@ -1847,8 +1775,6 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
               nearPitFork,
               carU,
               carPitT,
-              steerDeg,
-              brainLimitKmh,
             }
       );
       if (!nearPitFork && pitLaneGoalRef.current !== 'pit_stop') {
@@ -2421,7 +2347,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
           <button
             type="button"
             onClick={handleReplayBoot}
-            title={`${sessionGreeting} · Replay intro loading screen`}
+            title="Replay intro loading screen"
             className="flex items-center gap-1.5 sm:gap-2 transition-transform active:scale-[0.98]"
           >
             <span className="w-6 h-5 rounded overflow-hidden border border-white/25 shrink-0 block">
@@ -2467,9 +2393,6 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         >
           {STATIONS.map((s) => {
             const isActive = activeStationId === s.id;
-            const isVisited = visitedSet.has(s.id);
-            const isPriority =
-              visitorLens === 'recruiter' && activeLens.priorityStations.includes(s.id);
             return (
               <button
                 key={s.id}
@@ -2486,139 +2409,16 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                 }`}
               >
                 <span
-                  className="w-2 h-2 rounded-full transition-transform duration-300"
-                  style={{
-                    backgroundColor: s.accentHex,
-                    opacity: isActive ? 1 : isVisited || isPriority ? 0.9 : 0.45,
-                  }}
+                  className="w-2 h-2 rounded-full"
+                  style={{ backgroundColor: s.accentHex, opacity: isActive ? 1 : 0.65 }}
                 />
-                <span>{s.shortLabel}</span>
-                {isPriority && !isActive && (
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${isNight ? 'bg-amber-400' : 'bg-amber-500'}`}
-                    aria-hidden="true"
-                  />
-                )}
+                {s.shortLabel}
               </button>
             );
           })}
         </nav>
 
         <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <div ref={lensMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setLensMenuOpen((open) => !open)}
-              aria-expanded={lensMenuOpen}
-              aria-haspopup="menu"
-              aria-label={`Experience lens: ${activeLens.label}. Tap to personalize view`}
-              title={`${sessionGreeting} · ${activeLens.label} (${visitedStations.length}/6 sectors explored)`}
-              style={pillStyle}
-              className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-2xl backdrop-blur-2xl text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform duration-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${glassPillCls}`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span className="hidden lg:inline">{activeLens.label.split(' ')[0]}</span>
-              <span
-                className={`hidden sm:inline text-[10px] font-medium tabular-nums ${subtleText}`}
-              >
-                {visitedStations.length}/6
-              </span>
-            </button>
-
-            <AnimatePresence>
-              {lensMenuOpen && (
-                <motion.div
-                  role="menu"
-                  aria-label="Personalize portfolio experience"
-                  initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                  style={sheetStyle}
-                  className={`absolute right-0 mt-2 w-64 sm:w-72 p-2.5 rounded-2xl backdrop-blur-2xl shadow-2xl border z-50 space-y-2 ${
-                    isNight
-                      ? 'border-white/15 text-neutral-100'
-                      : 'border-slate-200 text-slate-900'
-                  }`}
-                >
-                  <div className="flex items-center justify-between px-1">
-                    <span className={`text-[10px] font-semibold uppercase tracking-wider ${subtleText}`}>
-                      {sessionGreeting}
-                    </span>
-                    <span className={`text-[10px] font-semibold tabular-nums ${mutedText}`}>
-                      {visitedStations.length}/6 Explored
-                    </span>
-                  </div>
-
-                  <div className="h-1 w-full rounded-full bg-current/10 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                      style={{ width: `${Math.round((visitedStations.length / STATIONS.length) * 100)}%` }}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    {VISITOR_LENS_OPTIONS.map((option) => {
-                      const isSelected = visitorLens === option.id;
-                      return (
-                        <button
-                          key={option.id}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={isSelected}
-                          onClick={() => handleSelectLens(option.id)}
-                          className={`w-full flex items-start justify-between gap-2 px-2.5 py-2 rounded-xl text-left transition-colors duration-200 active:scale-[0.98] ${
-                            isSelected
-                              ? isNight
-                                ? 'bg-white text-slate-950 font-semibold'
-                                : 'bg-slate-900 text-white font-semibold'
-                              : isNight
-                                ? 'hover:bg-white/10 text-neutral-200'
-                                : 'hover:bg-slate-100 text-slate-800'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="text-[12px] font-semibold leading-tight">
-                              {option.label}
-                            </div>
-                            <div
-                              className={`text-[10px] leading-snug mt-0.5 ${
-                                isSelected
-                                  ? isNight
-                                    ? 'text-slate-700'
-                                    : 'text-slate-300'
-                                  : subtleText
-                              }`}
-                            >
-                              {option.tagline}
-                            </div>
-                          </div>
-                          {isSelected && <Check className="w-3.5 h-3.5 shrink-0 mt-0.5" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {visitorLens === 'recruiter' && (
-                    <div className={`pt-1.5 border-t ${isNight ? 'border-white/10' : 'border-slate-200'}`}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLensMenuOpen(false);
-                          const exp = STATIONS.find((s) => s.id === 'experience');
-                          if (exp) goToStation(exp);
-                        }}
-                        className={`w-full px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-center transition-transform active:scale-[0.98] ${primaryBtn}`}
-                      >
-                        Jump to Robotics &amp; Clinical Roles
-                      </button>
-                    </div>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
           <div ref={timeMenuRef} className="relative">
             <button
               type="button"
@@ -3369,21 +3169,6 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
           </div>
         </div>
       </div>
-
-      {/* AI / TECH HUD TELEMETRY PILL (Personalized view for engineering visitors) */}
-      {activeLens.showNeuralTelemetry && victory.phase === 'idle' && !isExpanded && (
-        <div
-          style={pillStyle}
-          className={`pointer-events-none fixed bottom-[70px] sm:bottom-[68px] xl:bottom-6 right-2.5 sm:right-4 z-30 hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-2xl backdrop-blur-2xl text-[11px] font-medium tabular-nums ${glassPillCls}`}
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
-          <span>Steer {telemetry.steerDeg >= 0 ? `+${telemetry.steerDeg}` : telemetry.steerDeg}°</span>
-          <span className={`h-3 w-px ${isNight ? 'bg-white/20' : 'bg-slate-300'}`} />
-          <span>Corner Cap {telemetry.brainLimitKmh} km/h</span>
-          <span className={`h-3 w-px ${isNight ? 'bg-white/20' : 'bg-slate-300'}`} />
-          <span className={subtleText}>{visitedStations.length}/6 Explored</span>
-        </div>
-      )}
 
       {/* FULL-SCREEN APPLE KEYNOTE STATION REVEAL OVERLAY */}
       <AnimatePresence>
