@@ -101,23 +101,6 @@ const EXPERIENCE_FULL = [
   },
 ];
 
-const RESEARCH_DOMAINS = [
-  {
-    title: 'Physical AI & Surgical Robotics',
-    sub: 'Vision, kinematics & embedded manipulator C++ firmware',
-    link: 'https://github.com/arthist03/Gestural-Dual-Mode-Medical-Manipulator',
-  },
-  {
-    title: 'Multimodal & Biosignal AI',
-    sub: 'Autoregressive EHG modeling across 300 pregnancies',
-    link: SPRINGER_URL,
-  },
-  {
-    title: 'Edge AI & Medical Devices',
-    sub: 'On device TensorFlow Lite screening & Arduino digital auscultation',
-    link: 'https://github.com/arthist03/Digital_stethoscope',
-  },
-];
 
 interface StationContentViewProps {
   stationId: StationId;
@@ -308,6 +291,17 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
             ))}
           </div>
         </div>
+
+        {onEnterClassicSite && (
+          <button
+            type="button"
+            onClick={onEnterClassicSite}
+            className="w-full py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold inline-flex items-center justify-center gap-2 transition-transform duration-300 active:scale-[0.98]"
+          >
+            <Flag className="w-3.5 h-3.5 shrink-0" />
+            <span>Pit Stop · Open Classic Portfolio</span>
+          </button>
+        )}
       </div>
     );
   }
@@ -397,24 +391,6 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
             unpredictability, improving performance across all five benchmarked classifiers.
           </div>
         )}
-
-        <div className={`grid ${compact ? 'grid-cols-1 gap-1.5' : 'grid-cols-1 sm:grid-cols-3 gap-3'}`}>
-          {RESEARCH_DOMAINS.map((dom) => (
-            <a
-              key={dom.title}
-              href={dom.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`${compact ? 'p-2.5' : 'p-4'} rounded-xl flex items-center justify-between gap-2 transition-opacity hover:opacity-90 ${subCardSurface}`}
-            >
-              <div className="min-w-0">
-                <p className="text-[12px] font-semibold truncate">{dom.title}</p>
-                <p className={`text-[10px] truncate ${subtleText}`}>{dom.sub}</p>
-              </div>
-              <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
-            </a>
-          ))}
-        </div>
       </div>
     );
   }

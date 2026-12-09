@@ -716,6 +716,7 @@ const PitLaneComplex3D: React.FC<{
     };
     return {
       entry: sample(0.22),
+      portal: sample(0.14),
       mid: sample(PIT_BOX_T),
       exit: sample(0.79),
     };
@@ -727,6 +728,29 @@ const PitLaneComplex3D: React.FC<{
 
   return (
     <group>
+      {/* SLEEK PIT ENTRY PORTAL ARCH RING */}
+      <group
+        position={[anchors.portal.pos.x, anchors.portal.pos.y, anchors.portal.pos.z]}
+        rotation={[0, anchors.portal.yaw, 0]}
+      >
+        <mesh position={[0, 2.35, 0]} rotation={[0, 0, 0]}>
+          <torusGeometry args={[3.3, 0.085, 10, 36, Math.PI]} />
+          <meshStandardMaterial
+            color="#dc2626"
+            emissive="#ef4444"
+            emissiveIntensity={isActiveStop ? 2.4 : isNight ? 1.5 : 0.85}
+            metalness={0.5}
+            roughness={0.25}
+          />
+        </mesh>
+        {[-3.3, 3.3].map((px, pi) => (
+          <mesh key={pi} position={[px, 1.18, 0]} castShadow>
+            <cylinderGeometry args={[0.08, 0.1, 2.36, 8]} />
+            <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.25} />
+          </mesh>
+        ))}
+      </group>
+
       {/* SLEEK PIT ENTRY 80 KM/H SPEED LIMIT SIGNPOST (pole terminates below sign backing) */}
       <group
         position={[anchors.entry.pos.x, anchors.entry.pos.y, anchors.entry.pos.z]}
@@ -788,6 +812,17 @@ const PitLaneComplex3D: React.FC<{
           <meshBasicMaterial
             map={boxFloorTex}
             transparent
+            polygonOffset
+            polygonOffsetFactor={-4}
+            depthWrite={false}
+          />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.068, 0]}>
+          <ringGeometry args={[2.1, 2.38, 40]} />
+          <meshBasicMaterial
+            color={isActiveStop ? '#10b981' : '#ef4444'}
+            transparent
+            opacity={isActiveStop ? 0.92 : 0.65}
             polygonOffset
             polygonOffsetFactor={-4}
             depthWrite={false}
@@ -1305,9 +1340,9 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
     }
 
     // Authentic F1 Braking Countdown Boards (150m / 100m / 50m) upstream of major braking zones (kept clear of pit fork)
-    [0.185, 0.395, 0.555, 0.715].forEach((zoneStartU) => {
+    [0.065, 0.305, 0.485, 0.645].forEach((zoneStartU) => {
       [0, 1, 2].forEach((stepIdx) => {
-        const bu = (zoneStartU + stepIdx * 0.016) % 1;
+        const bu = (zoneStartU + stepIdx * 0.02) % 1;
         if (bu >= PIT_ENTRY_U - 0.015 && bu <= PIT_EXIT_U + 0.015) return;
         curve.getPointAt(bu, pt);
         curve.getTangentAt(bu, tan);
@@ -1331,7 +1366,7 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
   }, [curve, sampleTerrain, stationTransforms, profile.scenerySteps]);
 
   const gantries = useMemo(() => {
-    return [0.003, 0.53].map((u) => {
+    return [0.002, 0.455].map((u) => {
       const pos = curve.getPointAt(u);
       const tan = curve.getTangentAt(u);
       const yaw = Math.atan2(-tan.x, -tan.z);

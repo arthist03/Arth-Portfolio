@@ -1690,6 +1690,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
   const [sectorMenuOpen, setSectorMenuOpen] = useState<boolean>(false);
+  const sectorMenuRef = useRef<HTMLDivElement | null>(null);
   const [timeMenuOpen, setTimeMenuOpen] = useState<boolean>(false);
   const [timePreset, setTimePreset] = useState<TimeOfDayPresetId>('auto');
   const timeMenuRef = useRef<HTMLDivElement | null>(null);
@@ -1841,28 +1842,33 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!timeMenuOpen && !cameraMenuOpen) return;
+    if (!timeMenuOpen && !cameraMenuOpen && !sectorMenuOpen) return;
     const onPointerDown = (e: PointerEvent) => {
-      if (timeMenuRef.current && !timeMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (timeMenuRef.current && !timeMenuRef.current.contains(target)) {
         setTimeMenuOpen(false);
       }
-      if (cameraMenuRef.current && !cameraMenuRef.current.contains(e.target as Node)) {
+      if (cameraMenuRef.current && !cameraMenuRef.current.contains(target)) {
         setCameraMenuOpen(false);
+      }
+      if (sectorMenuRef.current && !sectorMenuRef.current.contains(target)) {
+        setSectorMenuOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setTimeMenuOpen(false);
         setCameraMenuOpen(false);
+        setSectorMenuOpen(false);
       }
     };
-    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [timeMenuOpen, cameraMenuOpen]);
+  }, [timeMenuOpen, cameraMenuOpen, sectorMenuOpen]);
 
   const activeCameraOption = useMemo(
     () => CAMERA_OPTIONS.find((c) => c.id === cameraMode) ?? CAMERA_OPTIONS[0],
@@ -2051,6 +2057,8 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         setVictory((v) => (v.phase !== 'idle' ? { phase: 'idle', senderName: '' } : v));
       }
       setSectorMenuOpen(false);
+      setCameraMenuOpen(false);
+      setTimeMenuOpen(false);
       setIsExpanded(false);
       setLeftTvMinimized(false);
       setMobileSheetMinimized(false);
@@ -2062,6 +2070,9 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   // Trigger Pit Stop: if already parked inside Pit Box on side road, open Classic Website right away;
   // otherwise drive to PIT_ENTRY_U, peel RIGHT into the C-shaped Pit Lane, park in Pit Box, and open Classic Website.
   const handleTriggerClassicPitStop = useCallback(() => {
+    setSectorMenuOpen(false);
+    setCameraMenuOpen(false);
+    setTimeMenuOpen(false);
     if (activeStationId === 'pitstop' && telemetry.isDocked) {
       pendingPitEnterRef.current = false;
       onEnterPitStop?.();
@@ -2629,7 +2640,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
               activeStationId={activeStationId}
               isNight={isNight}
               surfaceStyle={sheetStyle}
-              svgClassName="w-[86px] h-[26px]"
+              svgClassName="w-[68px] h-[34px]"
               onSelectStation={(station) => goToStation(station)}
               onSelectPitStop={handleTriggerClassicPitStop}
             />
@@ -2640,7 +2651,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
           data-tour="desktop-sectors"
           aria-label="Portfolio circuit stations"
           style={pillStyle}
-          className={`pointer-events-auto hidden xl:flex items-center gap-1 p-1.5 rounded-2xl backdrop-blur-2xl ${glassPillCls}`}
+          className={`pointer-events-auto hidden xl:flex items-center gap-0.5 2xl:gap-1 p-1.5 rounded-2xl backdrop-blur-2xl ${glassPillCls}`}
         >
           {STATIONS.map((s) => {
             const isActive = activeStationId === s.id;
@@ -2649,7 +2660,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                 key={s.id}
                 type="button"
                 onClick={() => goToStation(s)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-medium transition-all duration-300 active:scale-[0.98] ${
+                className={`flex items-center gap-1.5 px-2.5 2xl:px-3 py-1.5 rounded-xl text-[12px] font-medium whitespace-nowrap transition-all duration-300 active:scale-[0.98] ${
                   isActive
                     ? isNight
                       ? 'bg-white text-slate-950 shadow-sm font-semibold'
@@ -2667,6 +2678,26 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
               </button>
             );
           })}
+          <span
+            className={`w-px h-4 mx-0.5 ${isNight ? 'bg-white/15' : 'bg-slate-300/80'}`}
+            aria-hidden="true"
+          />
+          <button
+            type="button"
+            onClick={handleTriggerClassicPitStop}
+            title="Drive into Pit Lane for Classic Portfolio"
+            aria-label="Enter Pit Stop Classic Website"
+            className={`flex items-center gap-1.5 px-2.5 2xl:px-3 py-1.5 rounded-xl text-[12px] font-semibold whitespace-nowrap transition-all duration-300 active:scale-[0.98] ${
+              activeStationId === 'pitstop' || telemetry.inPitLane || pitArmedUi
+                ? 'bg-red-600 text-white shadow-sm'
+                : isNight
+                  ? 'text-red-300 hover:bg-red-500/20'
+                  : 'text-red-700 hover:bg-red-500/15'
+            }`}
+          >
+            <Flag className="w-3.5 h-3.5 shrink-0" />
+            <span>Pit Stop</span>
+          </button>
         </nav>
 
         <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -2822,7 +2853,10 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                     type="button"
                     role="menuitemradio"
                     aria-checked={timePreset === 'auto'}
-                    onClick={() => setTimePreset('auto')}
+                    onClick={() => {
+                      setTimePreset('auto');
+                      setTimeMenuOpen(false);
+                    }}
                     className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left transition-colors duration-200 active:scale-[0.98] ${
                       timePreset === 'auto'
                         ? isNight
@@ -2861,7 +2895,10 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                           type="button"
                           role="menuitemradio"
                           aria-checked={isSelected}
-                          onClick={() => setTimePreset(preset.id)}
+                          onClick={() => {
+                            setTimePreset(preset.id);
+                            setTimeMenuOpen(false);
+                          }}
                           className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl text-left transition-colors duration-200 active:scale-[0.98] ${
                             isSelected
                               ? isNight
@@ -2907,7 +2944,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
             onClick={handleTriggerClassicPitStop}
             title="Drive to Pit Stop for Classic Website"
             aria-label="Enter Pit Stop Classic Website"
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl bg-red-600 hover:bg-red-700 text-white border border-red-400/40 text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98]"
+            className="xl:hidden inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl bg-red-600 hover:bg-red-700 text-white border border-red-400/40 text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98]"
           >
             <Flag className="w-3.5 h-3.5 shrink-0" />
             <span>Pit</span>
@@ -2929,7 +2966,10 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       </div>
 
       {/* MOBILE / TABLET OUT-OF-THE-BOX MINIMAP + SECTOR TELEMETRY STRIP & 2x3 GRID DRAWER */}
-      <div className="pointer-events-none xl:hidden fixed top-[52px] sm:top-[66px] left-2.5 right-2.5 z-40 flex flex-col items-center">
+      <div
+        ref={sectorMenuRef}
+        className="pointer-events-none xl:hidden fixed top-[52px] sm:top-[66px] left-2.5 right-2.5 z-40 flex flex-col items-center"
+      >
         <div className="flex items-center justify-center gap-2 w-full max-w-md">
           <div
             style={pillStyle}
@@ -2945,7 +2985,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
               activeStationId={activeStationId}
               isNight={isNight}
               surfaceStyle={sheetStyle}
-              svgClassName="w-[74px] h-[24px]"
+              svgClassName="w-[58px] h-[30px]"
               onSelectStation={(station) => goToStation(station)}
               onSelectPitStop={handleTriggerClassicPitStop}
             />
@@ -3054,6 +3094,21 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                   </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={handleTriggerClassicPitStop}
+                className="col-span-2 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-left transition-transform active:scale-[0.98]"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Flag className="w-3.5 h-3.5 shrink-0" />
+                  <span className="text-[12px] font-semibold truncate">
+                    Pit Stop · Classic Portfolio
+                  </span>
+                </div>
+                <span className="text-[10px] font-bold uppercase tracking-wider opacity-85 shrink-0">
+                  Box Box
+                </span>
+              </button>
             </motion.div>
           )}
         </AnimatePresence>

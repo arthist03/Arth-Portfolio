@@ -32,7 +32,7 @@ export const STATIONS: StationSpec[] = [
     title: 'Arth Kadiya',
     subtitle: 'AI/ML & Biomedical Engineer at IIT Jodhpur & AIIMS Jodhpur',
     shortLabel: 'About',
-    u: 0.02,
+    u: 0.015,
     accentHex: '#f59e0b',
     shoulderSide: 7.4,
   },
@@ -42,7 +42,7 @@ export const STATIONS: StationSpec[] = [
     title: 'Springer Nature Publication',
     subtitle: '95.85% AUC-ROC Clinical EHG Preterm Birth Classification (2026)',
     shortLabel: 'Research',
-    u: 0.305,
+    u: 0.215,
     accentHex: '#10b981',
     shoulderSide: 7.5,
   },
@@ -52,7 +52,7 @@ export const STATIONS: StationSpec[] = [
     title: 'Academic Background',
     subtitle: 'IIT Jodhpur & AIIMS Jodhpur · MIT Manipal · Ganpat University',
     shortLabel: 'Education',
-    u: 0.455,
+    u: 0.39,
     accentHex: '#eab308',
     shoulderSide: 0, // Towering Titanium Academic Gateway Arch spanning across the circuit!
   },
@@ -62,7 +62,7 @@ export const STATIONS: StationSpec[] = [
     title: 'Professional Experience',
     subtitle: 'Surgical Robotics Vision @ SS Innovations · IEEE Bombay · Hospitals',
     shortLabel: 'Experience',
-    u: 0.61,
+    u: 0.565,
     accentHex: '#0ea5e9',
     shoulderSide: 7.8,
   },
@@ -72,7 +72,7 @@ export const STATIONS: StationSpec[] = [
     title: 'Selected Engineering Projects',
     subtitle: 'Medical AI, Real-Time Computer Vision, Edge TFLite & Robotics',
     shortLabel: 'Projects',
-    u: 0.77,
+    u: 0.745,
     accentHex: '#6366f1',
     shoulderSide: 7.6,
   },
@@ -82,18 +82,18 @@ export const STATIONS: StationSpec[] = [
     title: 'Direct Contact & Collaborations',
     subtitle: 'Open for Clinical ML, Surgical Robotics & Medical Tech Roles',
     shortLabel: 'Contact',
-    u: 0.98,
+    u: 0.975,
     accentHex: '#3b82f6',
     shoulderSide: 7.4,
   },
 ];
 
 /**
- * Right-side C-shaped Pit Lane branching cleanly off the 520m main straight before Contact,
+ * Right-side C-shaped Pit Lane branching cleanly off the main straight before Contact,
  * running dead parallel through the Pit Stop Complex, and rejoining cleanly before Contact.
  */
-export const PIT_ENTRY_U = 0.9;
-export const PIT_EXIT_U = 0.966;
+export const PIT_ENTRY_U = 0.865;
+export const PIT_EXIT_U = 0.955;
 export const PIT_BOX_T = 0.50;
 
 export const PIT_STOP_SPEC: StationSpec = {
@@ -102,32 +102,31 @@ export const PIT_STOP_SPEC: StationSpec = {
   title: 'Classic Website Pit Stop',
   subtitle: 'Box Box · Pit Lane Side Road for Traditional Editorial Portfolio',
   shortLabel: 'Pit Stop',
-  u: 0.933,
+  u: 0.91,
   accentHex: '#dc2626',
   shoulderSide: 6.4,
 };
 
 /**
- * Expanded ~1.52 km Real-GP F1 circuit featuring a continuous ~520m full-throttle main straight
- * along x = 0 feeding Turn 1 braking, flowing elevated esses, carousel, and double-apex return.
+ * Fast, rhythmic ~768m Suzuka/Silverstone-inspired F1 zigzag circuit:
+ * compact flowing S-bends & technical zigzags feeding a straight Pit/Start complex along x = 0.
  */
 export const JOURNEY_CONTROL_POINTS: [number, number, number][] = [
-  [0, 0.0, 50],
-  [0, 0.0, -85],
-  [0, 0.0, -225],
-  [0, 0.0, -345],
-  [-22, 0.6, -382],
-  [-84, 2.2, -365],
-  [-96, 3.8, -270],
-  [-56, 5.0, -172],
-  [-100, 5.8, -75],
-  [-78, 4.2, 42],
-  [-94, 2.2, 162],
-  [-78, 0.9, 272],
-  [-38, 0.2, 315],
-  [0, 0.0, 290],
-  [0, 0.0, 212],
-  [0, 0.0, 132],
+  [0, 0.0, -72],
+  [0, 0.0, -112],
+  [28, 0.4, -148],
+  [82, 1.4, -144],
+  [114, 2.2, -100],
+  [98, 2.8, -48],
+  [134, 3.2, 2],
+  [172, 2.6, 38],
+  [154, 1.8, 84],
+  [112, 1.2, 96],
+  [74, 0.7, 122],
+  [26, 0.2, 126],
+  [0, 0.0, 92],
+  [0, 0.0, 44],
+  [0, 0.0, -16],
 ];
 
 export function createJourneyCurve(): THREE.CatmullRomCurve3 {
@@ -283,11 +282,11 @@ export function buildTerrainSampler(
     }
   }
 
-  // Uniform 2D spatial hash grid (O(1) local lookup) so terrain generation never blocks main thread during boot
-  const cellSize = 28;
-  const gridOriginX = -680;
-  const gridOriginZ = -680;
-  const gridCols = 48;
+  // Uniform 2D spatial hash grid (O(1) local lookup) covering compact 768m circuit
+  const cellSize = 24;
+  const gridOriginX = -320;
+  const gridOriginZ = -420;
+  const gridCols = 36;
   const buckets = new Map<number, number[]>();
   for (let i = 0; i < pts.length; i++) {
     const gx = Math.floor((pts[i].x - gridOriginX) / cellSize);
@@ -344,11 +343,11 @@ export function buildTerrainSampler(
       Math.abs(Math.sin(wx * 0.048 - wz * 0.042)) * 2.4 +
       1.8;
 
-    // Asymmetric distant Alpine mountain ring beyond ~395m from 1.52km circuit center (-52, -32)
-    const cx = wx + 52;
-    const cz = wz + 32;
+    // Asymmetric distant Alpine mountain ring beyond ~235m from compact ~768m circuit center (85, -12)
+    const cx = wx - 85;
+    const cz = wz + 12;
     const radial = Math.sqrt(cx * cx + cz * cz);
-    const rimT = Math.max(0, Math.min(1, (radial - 395) / 170));
+    const rimT = Math.max(0, Math.min(1, (radial - 235) / 145));
     const ang = Math.atan2(cz, cx);
     const ridgeNoise =
       0.55 +
@@ -602,10 +601,10 @@ export function buildJourneyRoadGeometries(
   const pitWallCurve = new THREE.CatmullRomCurve3(pitWallPts, false);
   const pitWallGeo = new THREE.TubeGeometry(pitWallCurve, 64, 0.22, 6, false);
 
-  // Unified 1160m x 1160m Heightfield Terrain Mesh covering 1.52km track + C-shaped Pit Lane
-  const terrainGeo = new THREE.PlaneGeometry(1160, 1160, terrainSegs, terrainSegs);
+  // Unified 760m x 760m Heightfield Terrain Mesh centered over ~768m zigzag circuit + Pit Lane
+  const terrainGeo = new THREE.PlaneGeometry(760, 760, terrainSegs, terrainSegs);
   terrainGeo.rotateX(-Math.PI / 2);
-  terrainGeo.translate(-52, 0, -32);
+  terrainGeo.translate(85, 0, -12);
   const sampleHeight = buildTerrainSampler(curve, activePitCurve);
   const posAttr = terrainGeo.getAttribute('position') as THREE.BufferAttribute;
   const roadDistCache = new Float32Array(posAttr.count);

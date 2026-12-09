@@ -37,15 +37,15 @@ interface ProjectedTrackMap {
   projectWorld: (wx: number, wz: number) => { x: number; y: number };
 }
 
-const VIEW_W = 220;
-const VIEW_H = 70;
-const PAD_X = 12;
-const PAD_Y = 11;
+const VIEW_W = 160;
+const VIEW_H = 88;
+const PAD_X = 10;
+const PAD_Y = 9;
 
 /**
- * Projects the 3D F1 circuit cleanly onto a horizontal 2D SVG broadcast minimap
- * (520m full straight across the bottom moving left-to-right, Pit Lane beneath, and
- * technical alpine Esses across the top) for zero-allocation cockpit tracking.
+ * Projects the 3D ~768m zigzag F1 circuit cleanly onto a 2D SVG broadcast minimap
+ * (straight Pit/Home sector along the bottom moving left-to-right, Pit Lane alongside, and
+ * Suzuka/Silverstone S-curve zigzags sweeping across the top).
  */
 function buildProjectedMap(
   curve: THREE.CatmullRomCurve3,
@@ -86,7 +86,7 @@ function buildProjectedMap(
 
   const projectWorld = (wx: number, wz: number) => ({
     x: Number((offsetX + (maxZ - wz) * scale).toFixed(2)),
-    y: Number((offsetY + (wx - minX) * scale).toFixed(2)),
+    y: Number((offsetY + (maxX - wx) * scale).toFixed(2)),
   });
 
   const mainPath =
@@ -104,10 +104,10 @@ function buildProjectedMap(
     })
     .join(' ');
 
-  // Highlight the 520m full-throttle straight (u from 0.90 down through 0 to 0.23)
+  // Highlight the pit/start straight (u from 0.855 through 0 to 0.025)
   const straightPts: THREE.Vector3[] = [];
-  for (let k = 0; k <= 64; k++) {
-    const u = (0.90 + (k / 64) * 0.33) % 1;
+  for (let k = 0; k <= 48; k++) {
+    const u = (0.855 + (k / 48) * 0.17) % 1;
     straightPts.push(curve.getPointAt(u));
   }
   const straightPath = straightPts
@@ -152,7 +152,7 @@ export const CircuitMinimap: React.FC<CircuitMinimapProps> = ({
   activeStationId,
   isNight,
   surfaceStyle,
-  svgClassName = 'w-[78px] h-[24px] sm:w-[86px] sm:h-[26px]',
+  svgClassName = 'w-[66px] h-[34px] sm:w-[74px] sm:h-[36px]',
   onSelectStation,
   onSelectPitStop,
 }) => {
@@ -180,10 +180,10 @@ export const CircuitMinimap: React.FC<CircuitMinimapProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setExpanded(false);
     };
-    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [expanded]);
@@ -198,7 +198,7 @@ export const CircuitMinimap: React.FC<CircuitMinimapProps> = ({
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
         aria-label={`Circuit minimap (${lapPct}% lap complete). Click to inspect track and stations`}
-        title={`1.52 km Circuit Minimap (${lapPct}%) — Click to view full layout & jump to station`}
+        title={`768 m Zigzag Circuit Minimap (${lapPct}%) — Click to view full layout & jump to station`}
         className={`group flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 transition-colors duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
           isNight ? 'hover:bg-white/10' : 'hover:bg-slate-200/75'
         }`}
@@ -286,7 +286,7 @@ export const CircuitMinimap: React.FC<CircuitMinimapProps> = ({
                   isNight ? 'text-neutral-300' : 'text-slate-600'
                 }`}
               >
-                1.52 km · 520 m Straight · {lapPct}%
+                768 m Zigzag · Pit Straight · {lapPct}%
               </span>
             </div>
 
