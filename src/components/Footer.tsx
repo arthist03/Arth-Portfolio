@@ -35,7 +35,7 @@ const Footer: React.FC = () => {
           <button
             type="button"
             onClick={copyEmail}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] text-slate-900 dark:text-white text-xs font-mono-code font-bold hover:bg-slate-100 dark:hover:bg-[#313131] transition-transform active:scale-95"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] text-slate-900 dark:text-white text-xs font-mono-code font-bold whitespace-nowrap hover:bg-slate-100 dark:hover:bg-[#313131] transition-transform active:scale-95"
             aria-label="Copy email address"
           >
             {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -72,7 +72,7 @@ const Footer: React.FC = () => {
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto mt-6 pt-5 border-t border-slate-300 dark:border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono-code text-slate-500 dark:text-neutral-500">
+      <div className="max-w-6xl mx-auto mt-6 pt-5 border-t border-slate-300 dark:border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono-code text-slate-600 dark:text-neutral-400">
         <span>© 2026 Arth Kadiya. Built with React, Vite &amp; Three.js.</span>
         <span>Hosted at arthkadiya.me</span>
       </div>

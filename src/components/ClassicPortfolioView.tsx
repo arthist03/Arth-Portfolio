@@ -122,7 +122,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
           className="mb-8 sm:mb-10 max-w-[680px]"
         >
           <h1
-            className="text-4xl sm:text-5xl md:text-6xl font-semibold tracking-tight leading-[1.16] sm:leading-[1.14] pb-1.5 bg-gradient-to-r from-[#000000] to-[#666666] dark:from-[#FFFFFF] dark:to-[#9B9B9B] bg-clip-text text-transparent"
+            className="text-4xl sm:text-5xl md:text-6xl font-semibold tracking-tight leading-[1.16] sm:leading-[1.14] pb-1.5 bg-gradient-to-r from-[#000000] via-[#333333] to-[#666666] dark:from-[#FFFFFF] dark:via-[#D4D4D4] dark:to-[#9B9B9B] bg-clip-text text-transparent"
             style={{ textWrap: 'balance' }}
           >
             Machine Learning &amp; Biomedical Engineering
@@ -394,7 +394,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
                     setActiveFilter(category);
                     setActiveTech(null);
                   }}
-                  className={`px-3.5 py-2 text-xs font-mono-code font-bold uppercase rounded-lg border-2 border-slate-900 dark:border-neutral-400 transition-transform active:scale-95 ${
+                  className={`px-3.5 py-2 text-xs font-mono-code font-bold uppercase whitespace-nowrap rounded-lg border-2 border-slate-900 dark:border-neutral-400 transition-transform active:scale-95 ${
                     active
                       ? 'bg-slate-900 text-white dark:bg-amber-400 dark:text-slate-950 shadow-[3px_3px_0px_0px_#eab308] dark:shadow-[3px_3px_0px_0px_#000000]'
                       : 'bg-white dark:bg-[#272727] text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-[#313131]'
@@ -455,7 +455,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
         <button
           type="button"
           onClick={onExitPitStop}
-          className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border-[3px] border-slate-900 dark:border-white bg-red-600 hover:bg-red-700 text-white font-mono-code text-xs font-bold uppercase shadow-[4px_4px_0px_0px_#0f172a] dark:shadow-[4px_4px_0px_0px_#000000] transition-transform active:scale-95"
+          className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border-[3px] border-slate-900 dark:border-white bg-red-600 hover:bg-red-700 text-white font-mono-code text-xs font-bold uppercase whitespace-nowrap shadow-[4px_4px_0px_0px_#0f172a] dark:shadow-[4px_4px_0px_0px_#000000] transition-transform active:scale-95"
         >
           <Flag className="w-4 h-4 shrink-0" />
           <span>Exit Pit Stop · Launch F1</span>

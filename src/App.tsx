@@ -44,12 +44,12 @@ function App() {
         }
         return 'holding';
       });
-    }, 820);
+    }, 260);
 
     const tFailSafe = window.setTimeout(() => {
       sceneReadyRef.current = true;
       triggerExitSequence();
-    }, 14000);
+    }, 9000);
 
     return () => {
       window.clearTimeout(tMount);
@@ -61,9 +61,9 @@ function App() {
   const handleSceneReady = useCallback(() => {
     sceneReadyRef.current = true;
     const elapsed = performance.now() - loaderStartRef.current;
-    if (elapsed >= 820) {
-      window.setTimeout(() => triggerExitSequence(), 90);
-    }
+    const minSlamMs = 680;
+    const delay = elapsed >= minSlamMs ? 40 : minSlamMs - elapsed;
+    window.setTimeout(() => triggerExitSequence(), delay);
   }, [triggerExitSequence]);
 
   const handleReplayBoot = useCallback(() => {

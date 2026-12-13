@@ -56,21 +56,31 @@ const CursorEffect = () => {
     [theme]
   );
 
+  const isHoverRef = useRef(false);
+  const scaleRef = useRef(1);
+
   const updateCursor = useCallback(() => {
+    if (document.hidden) {
+      animationId.current = requestAnimationFrame(updateCursor);
+      return;
+    }
+
     const dx = mousePos.current.x - cursorPos.current.x;
     const dy = mousePos.current.y - cursorPos.current.y;
 
     cursorPos.current.x += dx * 0.25;
     cursorPos.current.y += dy * 0.25;
 
+    const targetScale = isHoverRef.current ? 1.5 : 1;
+    scaleRef.current += (targetScale - scaleRef.current) * 0.22;
+
     if (cursorRef.current) {
-      cursorRef.current.style.left = `${cursorPos.current.x}px`;
-      cursorRef.current.style.top = `${cursorPos.current.y}px`;
+      cursorRef.current.style.transform = `translate3d(${cursorPos.current.x}px, ${cursorPos.current.y}px, 0) translate(-50%, -50%) scale(${scaleRef.current})`;
     }
 
     if (innerCursorRef.current) {
-      innerCursorRef.current.style.left = `${mousePos.current.x}px`;
-      innerCursorRef.current.style.top = `${mousePos.current.y}px`;
+      const innerScale = isHoverRef.current ? 1.5 : 1;
+      innerCursorRef.current.style.transform = `translate3d(${mousePos.current.x}px, ${mousePos.current.y}px, 0) translate(-50%, -50%) scale(${innerScale})`;
     }
 
     animationId.current = requestAnimationFrame(updateCursor);
@@ -96,21 +106,14 @@ const CursorEffect = () => {
 
         cursorRef.current.style.opacity = "1";
         innerCursorRef.current.style.opacity = "1";
+        isHoverRef.current = isClickable;
 
         if (isClickable) {
-          cursorRef.current.style.width = "42px";
-          cursorRef.current.style.height = "42px";
           cursorRef.current.style.backgroundColor =
             theme === "dark" ? "rgba(255, 255, 255, 0.18)" : "rgba(15, 23, 42, 0.1)";
-          innerCursorRef.current.style.width = "12px";
-          innerCursorRef.current.style.height = "12px";
           innerCursorRef.current.style.backgroundColor = "#ef4444";
         } else {
-          cursorRef.current.style.width = "28px";
-          cursorRef.current.style.height = "28px";
           cursorRef.current.style.backgroundColor = "transparent";
-          innerCursorRef.current.style.width = "8px";
-          innerCursorRef.current.style.height = "8px";
           innerCursorRef.current.style.backgroundColor = theme === "dark" ? "#ffffff" : "#0f172a";
         }
       }
@@ -137,24 +140,24 @@ const CursorEffect = () => {
     <>
       <div
         ref={cursorRef}
-        className="fixed pointer-events-none z-[99999] rounded-lg border-2 border-slate-900 dark:border-white opacity-0 hidden md:block"
+        className="fixed top-0 left-0 pointer-events-none z-[99999] rounded-lg border-2 border-slate-900 dark:border-white opacity-0 hidden md:block will-change-transform"
         style={{
           width: "28px",
           height: "28px",
-          transform: "translate(-50%, -50%)",
+          transform: "translate3d(-100px, -100px, 0) translate(-50%, -50%)",
           transition:
-            "width 0.15s ease-out, height 0.15s ease-out, background-color 0.15s ease-out, border-color 0.15s ease-out, opacity 0.15s ease-out",
+            "background-color 0.15s ease-out, border-color 0.15s ease-out, opacity 0.15s ease-out",
         }}
       />
       <div
         ref={innerCursorRef}
-        className="fixed pointer-events-none z-[99999] rounded-sm opacity-0 hidden md:block"
+        className="fixed top-0 left-0 pointer-events-none z-[99999] rounded-sm opacity-0 hidden md:block will-change-transform"
         style={{
           width: "8px",
           height: "8px",
-          transform: "translate(-50%, -50%)",
+          transform: "translate3d(-100px, -100px, 0) translate(-50%, -50%)",
           transition:
-            "width 0.15s ease-out, height 0.15s ease-out, background-color 0.15s ease-out, opacity 0.15s ease-out",
+            "background-color 0.15s ease-out, opacity 0.15s ease-out",
         }}
       />
     </>

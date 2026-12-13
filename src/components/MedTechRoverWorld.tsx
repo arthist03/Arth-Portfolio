@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import React, { Component, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, OrbitControls, Sky, Stars, useProgress } from '@react-three/drei';
 import * as THREE from 'three';
@@ -462,7 +462,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
   }, [pitExitSignal, pitCurve, pitLaneGoalRef, currentURef, uTargetRef, travelDirRef, targetSpeedMpsRef, onStationChange, onTelemetryUpdate]);
 
   useFrame((_state, rawDelta) => {
-    const dt = Math.min(rawDelta, 0.05);
+    const dt = Math.min(rawDelta, 0.033);
     if (paused) return;
 
     // Runtime adaptive DPR governor: downshifts pixel ratio once if low/integrated GPU sustains < 21 FPS
@@ -1497,33 +1497,35 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
         </>
       )}
 
-      {/* Stable neutral studio IBL environment */}
-      <Environment resolution={envResolution} frames={1}>
-        <Lightformer
-          form="rect"
-          intensity={1.85}
-          color="#f8fafc"
-          position={[0, 16, 0]}
-          rotation={[Math.PI / 2, 0, 0]}
-          scale={[40, 40, 1]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={1.35}
-          color="#fef3c7"
-          position={[-18, 8, 14]}
-          rotation={[0, Math.PI / 3, 0]}
-          scale={[22, 12, 1]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={1.25}
-          color="#bae6fd"
-          position={[18, 9, -14]}
-          rotation={[0, -Math.PI / 3, 0]}
-          scale={[22, 12, 1]}
-        />
-      </Environment>
+      {/* Stable neutral studio IBL environment guarded so fallback lighting always holds */}
+      <SceneErrorBoundary fallback={null}>
+        <Environment resolution={envResolution} frames={1}>
+          <Lightformer
+            form="rect"
+            intensity={1.85}
+            color="#f8fafc"
+            position={[0, 16, 0]}
+            rotation={[Math.PI / 2, 0, 0]}
+            scale={[40, 40, 1]}
+          />
+          <Lightformer
+            form="rect"
+            intensity={1.35}
+            color="#fef3c7"
+            position={[-18, 8, 14]}
+            rotation={[0, Math.PI / 3, 0]}
+            scale={[22, 12, 1]}
+          />
+          <Lightformer
+            form="rect"
+            intensity={1.25}
+            color="#bae6fd"
+            position={[18, 9, -14]}
+            rotation={[0, -Math.PI / 3, 0]}
+            scale={[22, 12, 1]}
+          />
+        </Environment>
+      </SceneErrorBoundary>
 
       <ambientLight intensity={atmosphere.ambientIntensity} color={atmosphere.ambientColor} />
       <hemisphereLight
@@ -1618,6 +1620,31 @@ const STATION_ICONS: Record<StationId, React.FC<{ className?: string }>> = {
   pitstop: Flag,
 };
 
+interface SceneErrorBoundaryProps {
+  fallback: React.ReactNode;
+  onError?: () => void;
+  children: React.ReactNode;
+}
+
+class SceneErrorBoundary extends Component<
+  SceneErrorBoundaryProps,
+  { hasError: boolean }
+> {
+  constructor(props: SceneErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch() {
+    this.props.onError?.();
+  }
+  render() {
+    return this.state.hasError ? this.props.fallback : this.props.children;
+  }
+}
+
 interface BootSnapshot {
   progress: number;
   loaded: number;
@@ -1636,9 +1663,9 @@ const SceneBootBridge: React.FC<{
   const lastKeyRef = useRef('');
 
   useFrame(() => {
-    if (framesRef.current < 8) {
+    if (framesRef.current < 4) {
       framesRef.current += 1;
-      if (framesRef.current === 4) {
+      if (framesRef.current === 2) {
         onSnapshot({
           progress,
           loaded,
@@ -1733,6 +1760,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   const bootCompletedRef = useRef(false);
   const glCleanupRef = useRef<(() => void) | null>(null);
   const [webglLost, setWebglLost] = useState(false);
+  const [canvasRetryKey, setCanvasRetryKey] = useState(0);
 
   useEffect(() => {
     return () => {
@@ -1756,15 +1784,25 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       const elapsed = performance.now() - mountedAt;
       const snap = bootTargetRef.current;
 
+      // Surface WebGL fallback cleanly if GPU context fails to initialize rather than leaving a blank dark void
+      if (elapsed >= 4500 && !glReadyRef.current) {
+        bootCompletedRef.current = true;
+        window.clearInterval(tick);
+        setWebglLost(true);
+        onSceneReady?.();
+        return;
+      }
+
       const assetsDone =
         (snap.seenActive && !snap.active && snap.loaded >= snap.total) ||
         (!snap.active && snap.loaded > 0 && snap.progress >= 99) ||
-        (!snap.active && snap.total === 0 && elapsed >= 1400);
-      const gpuDone = glReadyRef.current && snap.framesRendered >= 4;
+        (!snap.active && snap.total === 0 && elapsed >= 650) ||
+        elapsed >= 2600;
+      const gpuDone = glReadyRef.current && snap.framesRendered >= 2;
       const domDone =
         typeof document === 'undefined' || document.readyState === 'complete';
 
-      if ((assetsDone && gpuDone && domDone) || elapsed >= 12000) {
+      if ((assetsDone && gpuDone && domDone) || elapsed >= 7500) {
         bootCompletedRef.current = true;
         window.clearInterval(tick);
         onSceneReady?.();
@@ -1949,11 +1987,18 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     (stationId: StationId | null) => {
       setActiveStationId(stationId);
       if (stationId) {
-        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        const navAct = (
+          navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } }
+        ).userActivation;
+        if (
+          navAct?.hasBeenActive &&
+          typeof navigator !== 'undefined' &&
+          typeof navigator.vibrate === 'function'
+        ) {
           try {
             navigator.vibrate(8);
           } catch {
-            // Ignore vibration restriction before gesture
+            // Ignore vibration restriction
           }
         }
         setLeftTvMinimized(false);
@@ -2490,6 +2535,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       aria-label="Arth Kadiya 3D F1 Circuit Portfolio"
     >
       <Canvas
+        key={canvasRetryKey}
         className="touch-none"
         shadows={profile.shadowsEnabled}
         dpr={profile.dpr}
@@ -2527,46 +2573,53 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         }}
       >
         <SceneBootBridge onSnapshot={handleSceneBootSnapshot} />
-        <JourneyScene
-          curve={journeyCurve}
-          pitCurve={pitCurve}
-          inputRef={inputRef}
-          uTargetRef={uTargetRef}
-          travelDirRef={travelDirRef}
-          currentURef={currentURef}
-          targetSpeedMpsRef={targetSpeedMpsRef}
-          wheelDeltaRef={wheelDeltaRef}
-          pitLaneGoalRef={pitLaneGoalRef}
-          atmosphere={atmosphere}
-          isBraking={telemetry.isBraking || telemetry.speedKmh < 4 || victory.phase === 'crashed'}
-          victoryActive={victory.phase === 'celebrating'}
-          crashPhase={
-            victory.phase === 'crash_driving'
-              ? 'approaching'
-              : victory.phase === 'crashed'
-                ? 'crashed'
-                : 'none'
-          }
-          onTriggerCrash={handleTriggerCrash}
-          activeStationId={activeStationId}
-          onStationChange={handleStationChange}
-          onTelemetryUpdate={handleTelemetryUpdate}
-          resetSignal={resetSignal}
-          pitExitSignal={pitExitSignal}
-          paused={!shouldRender}
-          dustCapacity={profile.dustCapacity}
-          rainCount={profile.rainCount}
-          starCount={profile.starCount}
-          shadowResolution={profile.shadowResolution}
-          shadowsEnabled={profile.shadowsEnabled}
-          loadSceneryProps={profile.loadSceneryProps}
-          lightweightCar={!profile.loadHeroGlb}
-          envResolution={profile.envResolution}
-          telemetryIntervalSec={profile.telemetryIntervalSec}
-          isDesktop={isDesktop}
-          baseFov={baseFov}
-          cameraMode={cameraMode}
-        />
+        <SceneErrorBoundary
+          fallback={null}
+          onError={() => {
+            setWebglLost(true);
+          }}
+        >
+          <JourneyScene
+            curve={journeyCurve}
+            pitCurve={pitCurve}
+            inputRef={inputRef}
+            uTargetRef={uTargetRef}
+            travelDirRef={travelDirRef}
+            currentURef={currentURef}
+            targetSpeedMpsRef={targetSpeedMpsRef}
+            wheelDeltaRef={wheelDeltaRef}
+            pitLaneGoalRef={pitLaneGoalRef}
+            atmosphere={atmosphere}
+            isBraking={telemetry.isBraking || telemetry.speedKmh < 4 || victory.phase === 'crashed'}
+            victoryActive={victory.phase === 'celebrating'}
+            crashPhase={
+              victory.phase === 'crash_driving'
+                ? 'approaching'
+                : victory.phase === 'crashed'
+                  ? 'crashed'
+                  : 'none'
+            }
+            onTriggerCrash={handleTriggerCrash}
+            activeStationId={activeStationId}
+            onStationChange={handleStationChange}
+            onTelemetryUpdate={handleTelemetryUpdate}
+            resetSignal={resetSignal}
+            pitExitSignal={pitExitSignal}
+            paused={!shouldRender}
+            dustCapacity={profile.dustCapacity}
+            rainCount={profile.rainCount}
+            starCount={profile.starCount}
+            shadowResolution={profile.shadowResolution}
+            shadowsEnabled={profile.shadowsEnabled}
+            loadSceneryProps={profile.loadSceneryProps}
+            lightweightCar={!profile.loadHeroGlb}
+            envResolution={profile.envResolution}
+            telemetryIntervalSec={profile.telemetryIntervalSec}
+            isDesktop={isDesktop}
+            baseFov={baseFov}
+            cameraMode={cameraMode}
+          />
+        </SceneErrorBoundary>
       </Canvas>
 
       {webglLost && (
@@ -2577,23 +2630,27 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
           >
             <p className="text-[14px] font-semibold">3D Graphics Context Paused</p>
             <p className={`text-[12px] leading-relaxed ${subtleText}`}>
-              Your browser reclaimed GPU memory for this tab. Switch to the lightweight Classic
-              Portfolio view or reload to restore 3D mode.
+              Your browser reclaimed GPU memory for this tab. Retry 3D rendering or switch to the
+              lightweight Classic Portfolio view.
             </p>
-            <div className="flex items-center justify-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => onEnterPitStop?.()}
-                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[12px] font-semibold"
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98]"
               >
                 Open Classic View
               </button>
               <button
                 type="button"
-                onClick={() => window.location.reload()}
-                className={`px-3.5 py-2 rounded-xl text-[12px] font-semibold ${secondaryBtn}`}
+                onClick={() => {
+                  glReadyRef.current = false;
+                  setWebglLost(false);
+                  setCanvasRetryKey((k) => k + 1);
+                }}
+                className={`px-3.5 py-2 rounded-xl text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98] ${secondaryBtn}`}
               >
-                Reload
+                Retry 3D
               </button>
             </div>
           </div>
@@ -2601,10 +2658,10 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       )}
 
       {/* TOP FLOATING BAR (Compact single-row mobile + full desktop cockpit) */}
-      <div className="pointer-events-none fixed top-2.5 sm:top-4 left-2.5 sm:left-4 right-2.5 sm:right-4 z-50 flex items-center justify-between gap-1.5 sm:gap-3">
+      <div className="pointer-events-none fixed top-2.5 sm:top-4 left-2 right-2 min-[360px]:left-2.5 min-[360px]:right-2.5 sm:left-4 sm:right-4 z-50 flex items-center justify-between gap-1 min-[360px]:gap-1.5 sm:gap-3">
         <div
           style={pillStyle}
-          className={`pointer-events-auto flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl backdrop-blur-2xl shrink-0 ${glassPillCls}`}
+          className={`pointer-events-auto flex items-center gap-1 min-[360px]:gap-1.5 sm:gap-2.5 px-1.5 min-[360px]:px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl backdrop-blur-2xl shrink-0 ${glassPillCls}`}
         >
           <button
             type="button"
@@ -2700,7 +2757,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
           </button>
         </nav>
 
-        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="pointer-events-auto flex items-center gap-1 min-[360px]:gap-1.5 sm:gap-2 shrink-0">
           <div ref={cameraMenuRef} className="relative">
             <button
               type="button"
@@ -2714,7 +2771,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
               aria-label={`Camera angle: ${activeCameraOption.label}. Tap to change view or enable Free Orbit`}
               title={`Camera: ${activeCameraOption.label} (Press C to cycle)`}
               style={pillStyle}
-              className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-2xl backdrop-blur-2xl text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform duration-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${glassPillCls}`}
+              className={`inline-flex items-center gap-1 min-[360px]:gap-1.5 px-1.5 min-[360px]:px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-2xl backdrop-blur-2xl text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform duration-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${glassPillCls}`}
             >
               <Camera
                 className={`w-3.5 h-3.5 shrink-0 ${
@@ -2809,7 +2866,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                   : `Manual Time: ${atmosphere.phase} (${atmosphere.istFormatted}) — Tap to change or return to Auto`
               }
               style={pillStyle}
-              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl backdrop-blur-2xl text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform duration-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${glassPillCls}`}
+              className={`inline-flex items-center gap-1 min-[360px]:gap-1.5 px-2 min-[360px]:px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl backdrop-blur-2xl text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform duration-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${glassPillCls}`}
             >
               {timePreset === 'auto' ? (
                 <Clock className="w-3.5 h-3.5 text-sky-400 shrink-0" />
@@ -2944,10 +3001,10 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
             onClick={handleTriggerClassicPitStop}
             title="Drive to Pit Stop for Classic Website"
             aria-label="Enter Pit Stop Classic Website"
-            className="xl:hidden inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl bg-red-600 hover:bg-red-700 text-white border border-red-400/40 text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98]"
+            className="xl:hidden inline-flex items-center gap-1 sm:gap-1.5 px-2 min-[360px]:px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl bg-red-600 hover:bg-red-700 text-white border border-red-400/40 text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98]"
           >
             <Flag className="w-3.5 h-3.5 shrink-0" />
-            <span>Pit</span>
+            <span className="hidden min-[360px]:inline">Pit</span>
             <span className="hidden sm:inline">Stop</span>
           </button>
 

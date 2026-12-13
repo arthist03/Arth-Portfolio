@@ -606,6 +606,8 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
 
         {submitStatus.type && (
           <div
+            role="status"
+            aria-live="polite"
             className={`text-[11px] font-medium px-3 py-2 rounded-lg space-y-1.5 ${
               submitStatus.type === 'success'
                 ? 'bg-emerald-500/20 text-emerald-500'
@@ -628,7 +630,7 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
         <button
           type="submit"
           disabled={isSubmitting}
-          className={`w-full py-2.5 rounded-xl text-[12px] font-semibold inline-flex items-center justify-center gap-2 transition-transform active:scale-[0.98] ${primaryBtn}`}
+          className={`w-full py-2.5 rounded-xl text-[12px] font-semibold whitespace-nowrap inline-flex items-center justify-center gap-2 transition-transform active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed ${primaryBtn}`}
         >
           {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
           <span>Send Message</span>
@@ -659,7 +661,7 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
       <button
         type="button"
         onClick={onEnterClassicSite}
-        className="w-full py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[12px] font-semibold inline-flex items-center justify-center gap-2 transition-transform active:scale-[0.98]"
+        className="w-full py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[12px] font-semibold whitespace-nowrap inline-flex items-center justify-center gap-2 transition-transform active:scale-[0.98]"
       >
         <Flag className="w-3.5 h-3.5" />
         <span>Enter Pit Stop · Classic Website</span>

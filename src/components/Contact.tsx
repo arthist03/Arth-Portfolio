@@ -66,10 +66,10 @@ const Contact = () => {
       className="py-24 bg-[#fbfaf5] dark:bg-[#181818] border-t-[3px] border-slate-900 dark:border-neutral-800 transition-colors duration-300"
       id="contact"
     >
-      <div className="max-w-5xl mx-auto px-4">
+      <div className="max-w-6xl mx-auto px-4">
         
         <div className="text-center mb-16">
-          <span className="text-xs font-mono-code font-bold uppercase tracking-widest text-slate-500 dark:text-neutral-400">
+          <span className="text-xs font-mono-code font-bold uppercase tracking-widest text-slate-600 dark:text-neutral-400">
             [CONTACT]
           </span>
           <h2 className="text-3xl sm:text-4xl font-display font-bold text-slate-900 dark:text-white uppercase mt-2">
@@ -119,7 +119,7 @@ const Contact = () => {
                   rel="noopener noreferrer"
                   className="flex items-center space-x-3.5 text-slate-900 dark:text-white hover:underline decoration-2 font-mono-code text-sm font-bold uppercase tracking-wider group"
                 >
-                  <div className="p-2.5 rounded-lg border-2 border-slate-900 dark:border-white bg-white dark:bg-gray-800 text-slate-900 dark:text-white shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#ffffff] group-hover:translate-x-[1px] group-hover:translate-y-[1px] group-hover:shadow-[1px_1px_0px_0px_#0f172a] dark:group-hover:shadow-[1px_1px_0px_0px_#ffffff] transition-all">
+                  <div className="p-2.5 rounded-lg border-2 border-slate-900 dark:border-white bg-white dark:bg-[#272727] text-slate-900 dark:text-white shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#000000] group-hover:translate-x-[1px] group-hover:translate-y-[1px] group-hover:shadow-[1px_1px_0px_0px_#0f172a] dark:group-hover:shadow-[1px_1px_0px_0px_#000000] transition-all">
                     <social.icon className="w-5 h-5 shrink-0" />
                   </div>
                   <span>{social.name}</span>
@@ -154,7 +154,7 @@ const Contact = () => {
               <div>
                 <label
                   htmlFor="user_name"
-                  className="block text-xs font-mono-code font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2"
+                  className="block text-xs font-mono-code font-bold uppercase tracking-wider text-slate-600 dark:text-neutral-300 mb-2"
                 >
                   [Name]
                 </label>
@@ -164,7 +164,7 @@ const Contact = () => {
                   name="user_name"
                   placeholder="Your Name"
                   maxLength={120}
-                  className="w-full px-4 py-3 rounded-lg border-3 border-slate-900 dark:border-white text-sm font-semibold transition-all focus:outline-none bg-white dark:bg-gray-900 text-slate-900 dark:text-white shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#ffffff] focus:translate-x-[1px] focus:translate-y-[1px] focus:shadow-[1.5px_1.5px_0px_0px_#0f172a] dark:focus:shadow-[1.5px_1.5px_0px_0px_#ffffff]"
+                  className="w-full px-4 py-3 rounded-lg border-[3px] border-slate-900 dark:border-neutral-300 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 bg-white dark:bg-[#181818] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-neutral-500 shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#000000] focus:translate-x-[1px] focus:translate-y-[1px] focus:shadow-[1.5px_1.5px_0px_0px_#0f172a] dark:focus:shadow-[1.5px_1.5px_0px_0px_#000000]"
                   required
                 />
               </div>
@@ -172,7 +172,7 @@ const Contact = () => {
               <div>
                 <label
                   htmlFor="user_email"
-                  className="block text-xs font-mono-code font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2"
+                  className="block text-xs font-mono-code font-bold uppercase tracking-wider text-slate-600 dark:text-neutral-300 mb-2"
                 >
                   [Email]
                 </label>
@@ -182,7 +182,7 @@ const Contact = () => {
                   name="user_email"
                   placeholder="name@example.com"
                   maxLength={254}
-                  className="w-full px-4 py-3 rounded-lg border-3 border-slate-900 dark:border-white text-sm font-semibold transition-all focus:outline-none bg-white dark:bg-gray-900 text-slate-900 dark:text-white shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#ffffff] focus:translate-x-[1px] focus:translate-y-[1px] focus:shadow-[1.5px_1.5px_0px_0px_#0f172a] dark:focus:shadow-[1.5px_1.5px_0px_0px_#ffffff]"
+                  className="w-full px-4 py-3 rounded-lg border-[3px] border-slate-900 dark:border-neutral-300 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 bg-white dark:bg-[#181818] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-neutral-500 shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#000000] focus:translate-x-[1px] focus:translate-y-[1px] focus:shadow-[1.5px_1.5px_0px_0px_#0f172a] dark:focus:shadow-[1.5px_1.5px_0px_0px_#000000]"
                   required
                 />
               </div>
@@ -190,7 +190,7 @@ const Contact = () => {
               <div>
                 <label
                   htmlFor="message"
-                  className="block text-xs font-mono-code font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2"
+                  className="block text-xs font-mono-code font-bold uppercase tracking-wider text-slate-600 dark:text-neutral-300 mb-2"
                 >
                   [Message]
                 </label>
@@ -200,24 +200,26 @@ const Contact = () => {
                   rows={4}
                   placeholder="Let me know what you'd like to collaborate on..."
                   maxLength={2000}
-                  className="w-full px-4 py-3 rounded-lg border-3 border-slate-900 dark:border-white text-sm font-semibold transition-all focus:outline-none bg-white dark:bg-gray-900 text-slate-900 dark:text-white shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#ffffff] focus:translate-x-[1px] focus:translate-y-[1px] focus:shadow-[1.5px_1.5px_0px_0px_#0f172a] dark:focus:shadow-[1.5px_1.5px_0px_0px_#ffffff]"
+                  className="w-full px-4 py-3 rounded-lg border-[3px] border-slate-900 dark:border-neutral-300 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 bg-white dark:bg-[#181818] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-neutral-500 shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#000000] focus:translate-x-[1px] focus:translate-y-[1px] focus:shadow-[1.5px_1.5px_0px_0px_#0f172a] dark:focus:shadow-[1.5px_1.5px_0px_0px_#000000]"
                   required
                 />
               </div>
 
               {submitStatus.type && (
                 <div
+                  role="status"
+                  aria-live="polite"
                   className={`text-xs font-mono-code font-bold p-3 rounded-lg border-2 space-y-2 ${
                     submitStatus.type === "success"
-                      ? "bg-green-100 border-green-500 text-green-700"
-                      : "bg-red-100 border-red-500 text-red-700"
+                      ? "bg-emerald-100 dark:bg-emerald-950/60 border-emerald-600 text-emerald-900 dark:text-emerald-200"
+                      : "bg-red-100 dark:bg-red-950/60 border-red-600 text-red-900 dark:text-red-200"
                   }`}
                 >
                   <p>{submitStatus.message}</p>
                   {submitStatus.mailtoHref && (
                     <a
                       href={submitStatus.mailtoHref}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-slate-900 text-white text-[11px] hover:bg-black"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-slate-900 text-white text-[11px] whitespace-nowrap hover:bg-black"
                     >
                       <Send className="w-3 h-3" />
                       Send via Email App
@@ -229,7 +231,7 @@ const Contact = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-3.5 rounded-lg bg-yellow-200 dark:bg-yellow-400 text-slate-900 hover:bg-yellow-350 dark:hover:bg-yellow-500 border-3 border-slate-900 dark:border-white font-bold text-xs font-mono-code uppercase tracking-wider transition-all shadow-[4px_4px_0px_0px_#0f172a] dark:shadow-[4px_4px_0px_0px_#ffffff] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[3px_3px_0px_0px_#0f172a] dark:hover:shadow-[3px_3px_0px_0px_#ffffff] active:translate-x-[3px] active:translate-y-[3px] active:shadow-[1px_1px_0px_0px_#0f172a] dark:active:shadow-[1px_1px_0px_0px_#ffffff] flex items-center justify-center space-x-2"
+                className="w-full py-3.5 rounded-lg bg-amber-200 dark:bg-amber-400 text-slate-900 hover:bg-amber-300 dark:hover:bg-amber-500 border-[3px] border-slate-900 dark:border-white font-bold text-xs font-mono-code uppercase tracking-wider whitespace-nowrap transition-all shadow-[4px_4px_0px_0px_#0f172a] dark:shadow-[4px_4px_0px_0px_#000000] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[3px_3px_0px_0px_#0f172a] active:translate-x-[3px] active:translate-y-[3px] active:shadow-[1px_1px_0px_0px_#0f172a] disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
               >
                 {isSubmitting ? (
                   <Loader2 className="w-4 h-4 animate-spin shrink-0" />

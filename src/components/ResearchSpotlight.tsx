@@ -133,7 +133,7 @@ const ResearchSpotlight: React.FC = () => {
     >
       <div className="max-w-6xl mx-auto">
         <div className="text-center mb-12">
-          <span className="text-xs font-mono-code font-bold uppercase tracking-widest text-slate-500 dark:text-neutral-400">
+          <span className="text-xs font-mono-code font-bold uppercase tracking-widest text-slate-600 dark:text-neutral-400">
             [PUBLICATION &amp; ENGINEERING SCOPE]
           </span>
           <h2
@@ -254,12 +254,12 @@ const ResearchSpotlight: React.FC = () => {
               </div>
 
               {/* Action Controls */}
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
                 <a
                   href={SPRINGER_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border-2 border-slate-900 dark:border-white bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 text-xs font-mono-code font-bold uppercase shadow-[2px_2px_0px_0px_#eab308] dark:shadow-[2px_2px_0px_0px_#000000] transition-transform active:scale-95"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border-2 border-slate-900 dark:border-white bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 text-xs font-mono-code font-bold uppercase whitespace-nowrap shadow-[2px_2px_0px_0px_#eab308] dark:shadow-[2px_2px_0px_0px_#000000] transition-transform active:scale-95"
                 >
                   <span>Read Paper</span>
                   <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
@@ -269,7 +269,7 @@ const ResearchSpotlight: React.FC = () => {
                   href={SPRINGER_PDF_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] text-slate-900 dark:text-white text-xs font-mono-code font-bold uppercase hover:bg-slate-100 dark:hover:bg-[#313131] transition-transform active:scale-95"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] text-slate-900 dark:text-white text-xs font-mono-code font-bold uppercase whitespace-nowrap hover:bg-slate-100 dark:hover:bg-[#313131] transition-transform active:scale-95"
                 >
                   <FileText className="w-3.5 h-3.5 shrink-0" />
                   <span>Open PDF</span>
@@ -284,7 +284,7 @@ const ResearchSpotlight: React.FC = () => {
               type="button"
               aria-expanded={showAbstract}
               onClick={() => setShowAbstract((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-slate-900 dark:border-neutral-500 bg-slate-50 dark:bg-[#272727] text-xs font-mono-code font-bold uppercase text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-[#313131] transition-transform active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-slate-900 dark:border-neutral-500 bg-slate-50 dark:bg-[#272727] text-xs font-mono-code font-bold uppercase whitespace-nowrap text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-[#313131] transition-transform active:scale-95"
             >
               <span>{showAbstract ? 'Hide Abstract' : 'Read Abstract & Findings'}</span>
               <ChevronDown
@@ -297,7 +297,7 @@ const ResearchSpotlight: React.FC = () => {
             <button
               type="button"
               onClick={handleCopyBibtex}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-slate-900 dark:border-neutral-500 bg-white dark:bg-[#272727] text-xs font-mono-code font-bold uppercase text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-[#313131] transition-transform active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-slate-900 dark:border-neutral-500 bg-white dark:bg-[#272727] text-xs font-mono-code font-bold uppercase whitespace-nowrap text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-[#313131] transition-transform active:scale-95"
             >
               {copiedBib ? (
                 <Check className="w-3.5 h-3.5 text-emerald-600" />

@@ -61,6 +61,12 @@ function inspectWebGLCapability(): { supported: boolean; isSoftware: boolean } {
       lower.includes('software') ||
       lower.includes('basic render driver');
 
+    // Immediately release the probe WebGL context so the OS/browser GPU context quota stays clean
+    const loseExt = gl.getExtension('WEBGL_lose_context');
+    loseExt?.loseContext();
+    canvas.width = 0;
+    canvas.height = 0;
+
     return { supported: true, isSoftware };
   } catch {
     return { supported: false, isSoftware: false };
@@ -188,7 +194,7 @@ export function getDeviceProfile(): DeviceProfile {
   const scenerySteps = isConstrainedGpu ? 44 : deviceClass === 'mobile' ? 68 : 104;
   const textureSize: 256 | 512 = isConstrainedGpu || deviceClass === 'mobile' ? 256 : 512;
   const textureAnisotropy = isConstrainedGpu ? 1 : deviceClass === 'desktop' && tier === 'high' ? 8 : 4;
-  const envResolution = isConstrainedGpu || deviceClass === 'mobile' ? 64 : 128;
+  const envResolution = isConstrainedGpu || deviceClass === 'mobile' ? 32 : 64;
 
   cachedProfile = {
     deviceClass,

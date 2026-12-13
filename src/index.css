@@ -67,6 +67,22 @@ body.dark {
 
 .font-mono-code {
   font-family: var(--font-mono);
+  font-feature-settings: "zero" 1;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+.tabular-nums {
+  font-feature-settings: "zero" 1;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: 2px;
+}
+
+.dark :where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline-color: #38bdf8;
 }
 
 .font-display {
