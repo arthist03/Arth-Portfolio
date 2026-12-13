@@ -256,21 +256,21 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
             className="neobrutal-card w-full max-w-lg overflow-hidden bg-white dark:bg-[#1f1f1f]"
           >
             {/* Search Input */}
-            <div className="flex items-center gap-3 px-4 py-3.5 border-b-2 border-slate-900 dark:border-neutral-700">
-              <Search className="w-4 h-4 text-slate-500 dark:text-neutral-400 shrink-0" />
+            <div className="flex items-center gap-3 px-4 py-3.5 border-b-2 border-slate-900 dark:border-neutral-700 focus-within:ring-2 focus-within:ring-sky-500 focus-within:ring-inset">
+              <Search className="w-4 h-4 text-slate-600 dark:text-neutral-300 shrink-0" />
               <input
                 type="text"
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search sections, projects, or actions..."
-                className="w-full bg-transparent text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+                className="w-full bg-transparent text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-neutral-400 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close command palette"
-                className="p-1 rounded border border-slate-300 dark:border-neutral-600 text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white"
+                className="p-1 rounded border border-slate-300 dark:border-neutral-600 text-slate-600 dark:text-neutral-300 hover:text-slate-900 dark:hover:text-white"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -279,7 +279,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
             {/* Results */}
             <div className="max-h-72 overflow-y-auto p-2">
               {filtered.length === 0 ? (
-                <p className="py-8 text-center text-xs font-mono-code text-slate-500 dark:text-neutral-400">
+                <p className="py-8 text-center text-xs font-mono-code text-slate-600 dark:text-neutral-300">
                   No matching commands for "{query}"
                 </p>
               ) : (

@@ -311,20 +311,20 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
 
             <div className="grid grid-cols-3 gap-2 text-center my-2">
               <div className="p-2 border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] rounded-lg shadow-[1.5px_1.5px_0px_0px_#0f172a]">
-                <p className="text-sm font-bold text-indigo-600 dark:text-indigo-400">1</p>
-                <p className="text-[9px] font-mono-code font-bold uppercase text-slate-500 dark:text-neutral-400">
+                <p className="text-sm font-bold font-mono-code text-indigo-700 dark:text-indigo-400">1</p>
+                <p className="text-[10px] font-mono-code font-bold uppercase text-slate-600 dark:text-neutral-300">
                   Journal Paper
                 </p>
               </div>
               <div className="p-2 border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] rounded-lg shadow-[1.5px_1.5px_0px_0px_#0f172a]">
-                <p className="text-sm font-bold text-purple-700 dark:text-purple-400">4</p>
-                <p className="text-[9px] font-mono-code font-bold uppercase text-slate-500 dark:text-neutral-400">
+                <p className="text-sm font-bold font-mono-code text-purple-700 dark:text-purple-400">4</p>
+                <p className="text-[10px] font-mono-code font-bold uppercase text-slate-600 dark:text-neutral-300">
                   Clinical Roles
                 </p>
               </div>
               <div className="p-2 border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] rounded-lg shadow-[1.5px_1.5px_0px_0px_#0f172a]">
-                <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400">24+</p>
-                <p className="text-[9px] font-mono-code font-bold uppercase text-slate-500 dark:text-neutral-400">
+                <p className="text-sm font-bold font-mono-code text-emerald-700 dark:text-emerald-400">24+</p>
+                <p className="text-[10px] font-mono-code font-bold uppercase text-slate-600 dark:text-neutral-300">
                   GitHub Repos
                 </p>
               </div>
@@ -354,7 +354,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
               <button
                 type="button"
                 onClick={() => navigateToSection('contact')}
-                className="flex items-center gap-1 text-[10px] font-mono-code font-bold uppercase text-slate-900 dark:text-white hover:underline decoration-2"
+                className="flex items-center gap-1 text-[10px] font-mono-code font-bold uppercase whitespace-nowrap text-slate-900 dark:text-white hover:underline decoration-2"
               >
                 Contact Form
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -369,15 +369,18 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
       <Experience />
 
       <section
-        className="py-24 px-4 bg-[#fbfaf5] dark:bg-[#181818] border-t-[3px] border-slate-900 dark:border-neutral-800"
+        className="py-20 sm:py-24 px-4 bg-[#fbfaf5] dark:bg-[#181818] border-t-[3px] border-slate-900 dark:border-neutral-800"
         id="projects"
       >
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-10">
-            <span className="text-xs font-mono-code font-bold uppercase tracking-widest text-slate-500 dark:text-neutral-400">
+            <span className="text-xs font-mono-code font-bold uppercase tracking-widest text-slate-600 dark:text-neutral-400">
               [PROJECTS]
             </span>
-            <h2 className="text-3xl sm:text-4xl font-display font-bold text-slate-900 dark:text-white uppercase mt-2">
+            <h2
+              className="text-3xl sm:text-4xl font-display font-bold text-slate-900 dark:text-white uppercase mt-2"
+              style={{ textWrap: 'balance' }}
+            >
               Featured Projects
             </h2>
             <div className="w-16 h-1.5 bg-slate-900 dark:bg-white mx-auto mt-4" />
@@ -409,7 +412,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTech(null)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono-code font-bold uppercase rounded-lg border-2 border-slate-900 bg-amber-200 text-slate-900 active:scale-95 transition-transform"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono-code font-bold uppercase whitespace-nowrap rounded-lg border-2 border-slate-900 bg-amber-200 text-slate-900 active:scale-95 transition-transform"
               >
                 <span>Skill: {activeTech}</span>
                 <X className="w-3.5 h-3.5" />
@@ -428,7 +431,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
                   setActiveFilter('ALL');
                   setActiveTech(null);
                 }}
-                className="px-3 py-2 text-xs font-mono-code font-bold uppercase rounded-lg border-2 border-slate-900 bg-amber-200 text-slate-900"
+                className="px-3 py-2 text-xs font-mono-code font-bold uppercase whitespace-nowrap rounded-lg border-2 border-slate-900 bg-amber-200 text-slate-900"
               >
                 Reset Filters
               </button>
@@ -451,7 +454,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
       <Footer />
 
       {/* Sticky F1 Pit-Exit Floating Action */}
-      <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50">
+      <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40">
         <button
           type="button"
           onClick={onExitPitStop}

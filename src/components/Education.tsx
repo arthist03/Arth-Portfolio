@@ -50,15 +50,18 @@ const Education = () => {
 
   return (
     <section
-      className="py-24 bg-[#fbfaf5] dark:bg-[#181818] border-t-[3px] border-slate-900 dark:border-neutral-800 transition-colors duration-300"
+      className="py-20 sm:py-24 bg-[#fbfaf5] dark:bg-[#181818] border-t-[3px] border-slate-900 dark:border-neutral-800 transition-colors duration-300"
       id="education"
     >
       <div className="max-w-6xl mx-auto px-4">
-        <div className="text-center mb-16">
+        <div className="text-center mb-14 sm:mb-16">
           <span className="text-xs font-mono-code font-bold uppercase tracking-widest text-slate-600 dark:text-neutral-400">
             [JOURNEY]
           </span>
-          <h2 className="text-3xl sm:text-4xl font-display font-bold text-slate-900 dark:text-white uppercase mt-2">
+          <h2
+            className="text-3xl sm:text-4xl font-display font-bold text-slate-900 dark:text-white uppercase mt-2"
+            style={{ textWrap: 'balance' }}
+          >
             Academic Background
           </h2>
           <div className="w-16 h-1.5 bg-slate-900 dark:bg-white mx-auto mt-4" />
@@ -122,6 +125,7 @@ const Education = () => {
                               ? 'text-white'
                               : 'text-slate-900 dark:text-white'
                           }`}
+                          style={{ textWrap: 'balance' }}
                         >
                           {edu.degree}
                         </h3>
@@ -141,14 +145,14 @@ const Education = () => {
                       href={edu.link}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="p-2.5 rounded-lg border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] text-slate-900 dark:text-white shadow-[2px_2px_0px_0px_#0f172a] hover:bg-slate-100 dark:hover:bg-[#313131] transition-all opacity-90 sm:opacity-0 sm:group-hover:opacity-100 shrink-0"
+                      className="p-2.5 rounded-lg border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] text-slate-900 dark:text-white shadow-[2px_2px_0px_0px_#0f172a] hover:bg-slate-100 dark:hover:bg-[#313131] transition-all opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 shrink-0"
                       aria-label={`Visit webpage of ${edu.institution}`}
                     >
                       <ExternalLink className="w-4 h-4" />
                     </a>
                   </div>
 
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] text-xs font-mono-code font-bold uppercase text-slate-900 dark:text-white shadow-[1.5px_1.5px_0px_0px_#0f172a] mt-5 mb-4">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] text-xs font-mono-code font-bold uppercase whitespace-nowrap text-slate-900 dark:text-white shadow-[1.5px_1.5px_0px_0px_#0f172a] mt-5 mb-4">
                     <Calendar className="w-3.5 h-3.5 mr-0.5" />
                     <span>{edu.year}</span>
                   </div>
@@ -159,6 +163,7 @@ const Education = () => {
                         ? 'text-slate-100'
                         : 'text-slate-700 dark:text-neutral-300'
                     }`}
+                    style={{ textWrap: 'pretty' }}
                   >
                     {edu.description}
                   </p>

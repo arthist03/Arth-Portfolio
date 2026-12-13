@@ -63,16 +63,19 @@ const Contact = () => {
 
   return (
     <section
-      className="py-24 bg-[#fbfaf5] dark:bg-[#181818] border-t-[3px] border-slate-900 dark:border-neutral-800 transition-colors duration-300"
+      className="py-20 sm:py-24 bg-[#fbfaf5] dark:bg-[#181818] border-t-[3px] border-slate-900 dark:border-neutral-800 transition-colors duration-300"
       id="contact"
     >
       <div className="max-w-6xl mx-auto px-4">
         
-        <div className="text-center mb-16">
+        <div className="text-center mb-14 sm:mb-16">
           <span className="text-xs font-mono-code font-bold uppercase tracking-widest text-slate-600 dark:text-neutral-400">
             [CONTACT]
           </span>
-          <h2 className="text-3xl sm:text-4xl font-display font-bold text-slate-900 dark:text-white uppercase mt-2">
+          <h2
+            className="text-3xl sm:text-4xl font-display font-bold text-slate-900 dark:text-white uppercase mt-2"
+            style={{ textWrap: 'balance' }}
+          >
             Let's Connect
           </h2>
           <div className="w-16 h-1.5 bg-slate-900 dark:bg-white mx-auto mt-4" />

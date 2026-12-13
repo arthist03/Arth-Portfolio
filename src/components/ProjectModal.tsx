@@ -87,7 +87,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
             <div className="space-y-5 text-sm text-slate-700 dark:text-neutral-300 leading-relaxed" style={{ textWrap: 'pretty' }}>
               {/* System Pipeline Dataflow Strip */}
               <div>
-                <h4 className="text-xs font-mono-code font-bold uppercase tracking-wider text-slate-500 dark:text-neutral-400 mb-2">
+                <h4 className="text-xs font-mono-code font-bold uppercase tracking-wider text-slate-600 dark:text-neutral-300 mb-2">
                   System Pipeline
                 </h4>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -105,7 +105,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
               </div>
 
               <div>
-                <h4 className="text-xs font-mono-code font-bold uppercase tracking-wider text-slate-500 dark:text-neutral-400 mb-1.5">
+                <h4 className="text-xs font-mono-code font-bold uppercase tracking-wider text-slate-600 dark:text-neutral-300 mb-1.5">
                   Clinical &amp; Engineering Context
                 </h4>
                 <p className="font-medium text-slate-800 dark:text-neutral-200">
@@ -114,7 +114,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
               </div>
 
               <div>
-                <h4 className="flex items-center gap-1.5 text-xs font-mono-code font-bold uppercase tracking-wider text-slate-500 dark:text-neutral-400 mb-2">
+                <h4 className="flex items-center gap-1.5 text-xs font-mono-code font-bold uppercase tracking-wider text-slate-600 dark:text-neutral-300 mb-2">
                   <Layers className="w-3.5 h-3.5" />
                   Pipeline Implementation
                 </h4>
@@ -141,7 +141,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
               </div>
 
               <div>
-                <h4 className="text-xs font-mono-code font-bold uppercase tracking-wider text-slate-500 dark:text-neutral-400 mb-2">
+                <h4 className="text-xs font-mono-code font-bold uppercase tracking-wider text-slate-600 dark:text-neutral-300 mb-2">
                   Key Outcomes
                 </h4>
                 <ul className="space-y-1.5">
@@ -170,7 +170,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3 py-2 text-xs font-mono-code font-bold uppercase rounded-lg border-2 border-slate-900 dark:border-neutral-400 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-[#272727] transition-transform active:scale-95"
+                className="px-3 py-2 text-xs font-mono-code font-bold uppercase whitespace-nowrap rounded-lg border-2 border-slate-900 dark:border-neutral-400 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-[#272727] transition-transform active:scale-95"
               >
                 Close
               </button>
@@ -180,7 +180,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
                   href={project.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono-code font-bold uppercase rounded-lg border-2 border-slate-900 dark:border-white bg-amber-200 dark:bg-amber-400 text-slate-900 shadow-[2px_2px_0px_0px_#0f172a] hover:bg-amber-300 transition-transform active:scale-95"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono-code font-bold uppercase whitespace-nowrap rounded-lg border-2 border-slate-900 dark:border-white bg-amber-200 dark:bg-amber-400 text-slate-900 shadow-[2px_2px_0px_0px_#0f172a] hover:bg-amber-300 transition-transform active:scale-95"
                 >
                   {project.linkLabel || 'View Repository'}
                   <ExternalLink className="w-3.5 h-3.5" />

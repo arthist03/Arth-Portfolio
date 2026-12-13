@@ -22,13 +22,21 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ project, onSelect }) => {
 
   return (
     <motion.article
-      layout
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      role="button"
+      tabIndex={0}
+      aria-label={`Inspect case study: ${title}`}
       onClick={() => onSelect(project)}
-      className="neobrutal-card overflow-hidden group flex flex-col justify-between cursor-pointer"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(project);
+        }
+      }}
+      className="neobrutal-card overflow-hidden group flex flex-col justify-between cursor-pointer text-left"
     >
       {/* Top Banner Image */}
       <div className="relative h-48 overflow-hidden border-b-[3px] border-slate-900 dark:border-neutral-300 shrink-0 bg-slate-100 dark:bg-[#181818]">

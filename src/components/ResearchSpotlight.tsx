@@ -2,15 +2,11 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   BookOpen,
-  Cpu,
-  Activity,
-  Smartphone,
   ArrowUpRight,
   FileText,
   Copy,
   Check,
   ChevronDown,
-  Github,
 } from 'lucide-react';
 
 const SPRINGER_URL = 'https://link.springer.com/article/10.1007/s42452-026-08571-8';
@@ -62,59 +58,6 @@ const METRICS = [
   },
 ];
 
-const DOMAIN_PILLARS = [
-  {
-    icon: Cpu,
-    title: 'Physical AI & Surgical Robotics',
-    focus: 'Embodied Control • Vision • Kinematics',
-    summary:
-      'Surgical robotics vision & simulation (PyTorch, Unity, Vuforia at SS Innovations), wearable MPU6050 5-motor medical manipulator firmware in C++, and from-scratch MATLAB kinematics.',
-    accent: 'bg-amber-100 dark:bg-amber-400/20 text-amber-800 dark:text-amber-300',
-    repos: [
-      {
-        label: 'Medical Manipulator (C++)',
-        href: 'https://github.com/arthist03/Gestural-Dual-Mode-Medical-Manipulator',
-      },
-      {
-        label: 'Surgical Kinematics (MATLAB)',
-        href: 'https://github.com/arthist03/robotics-from-scratch',
-      },
-    ],
-  },
-  {
-    icon: Activity,
-    title: 'Multimodal & Biosignal AI',
-    focus: 'Clinical Waveforms • Interpretable ML',
-    summary:
-      'Published Springer Nature co-author extracting physiologically informed autoregressive residual features from 3-channel electrohysterogram (EHG) recordings for preterm screening.',
-    accent: 'bg-emerald-100 dark:bg-emerald-400/20 text-emerald-800 dark:text-emerald-300',
-    repos: [
-      {
-        label: 'Springer Paper (DOI)',
-        href: SPRINGER_URL,
-      },
-    ],
-  },
-  {
-    icon: Smartphone,
-    title: 'Edge AI & Medical Devices',
-    focus: 'On-Device Inference • Embedded Hardware',
-    summary:
-      'Deploying quantized TensorFlow Lite screening pipelines on Android (Kotlin, Firebase) alongside custom Arduino Nano digital auscultation hardware for point-of-care diagnostics.',
-    accent: 'bg-sky-100 dark:bg-sky-400/20 text-sky-800 dark:text-sky-300',
-    repos: [
-      {
-        label: 'Eye-Care App (TFLite)',
-        href: 'https://github.com/arthist03/Eye-Care-For-You',
-      },
-      {
-        label: 'Digital Stethoscope (C++)',
-        href: 'https://github.com/arthist03/Digital_stethoscope',
-      },
-    ],
-  },
-];
-
 const ResearchSpotlight: React.FC = () => {
   const [copiedBib, setCopiedBib] = useState(false);
   const [showAbstract, setShowAbstract] = useState(false);
@@ -128,31 +71,31 @@ const ResearchSpotlight: React.FC = () => {
   return (
     <section
       id="research"
-      className="py-20 px-4 bg-[#fbfaf5] dark:bg-[#181818] border-t-[3px] border-slate-900 dark:border-neutral-800"
+      className="py-20 sm:py-24 px-4 bg-[#fbfaf5] dark:bg-[#181818] border-t-[3px] border-slate-900 dark:border-neutral-800"
       aria-labelledby="research-heading"
     >
       <div className="max-w-6xl mx-auto">
         <div className="text-center mb-12">
           <span className="text-xs font-mono-code font-bold uppercase tracking-widest text-slate-600 dark:text-neutral-400">
-            [PUBLICATION &amp; ENGINEERING SCOPE]
+            [PUBLICATION]
           </span>
           <h2
             id="research-heading"
             className="text-3xl sm:text-4xl font-display font-bold text-slate-900 dark:text-white uppercase mt-2"
             style={{ textWrap: 'balance' }}
           >
-            Peer-Reviewed Research &amp; Core Domains
+            Peer-Reviewed Research
           </h2>
           <div className="w-16 h-1.5 bg-slate-900 dark:bg-white mx-auto mt-4" />
         </div>
 
-        {/* Extraordinary Springer Nature Publication Showcase */}
+        {/* Springer Nature Publication Showcase */}
         <motion.article
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.15 }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="neobrutal-card p-5 sm:p-8 bg-white dark:bg-[#1f1f1f] mb-8"
+          className="neobrutal-card p-5 sm:p-8 bg-white dark:bg-[#1f1f1f]"
         >
           {/* Top Metadata Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b-2 border-slate-200 dark:border-neutral-700">
@@ -323,56 +266,6 @@ const ResearchSpotlight: React.FC = () => {
             </div>
           )}
         </motion.article>
-
-        {/* 3 Hybrid Engineering Pillars + Compact Open-Source Robotics Links */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {DOMAIN_PILLARS.map((pillar, idx) => (
-            <motion.div
-              key={pillar.title}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ delay: idx * 0.06, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-              className="neobrutal-card p-6 bg-white dark:bg-[#1f1f1f] flex flex-col justify-between gap-4"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-3 mb-4">
-                  <div className={`p-2.5 rounded-lg border-2 border-slate-900 dark:border-neutral-400 ${pillar.accent}`}>
-                    <pillar.icon className="w-5 h-5" />
-                  </div>
-                  <span className="text-[10px] font-mono-code font-bold uppercase text-slate-500 dark:text-neutral-400 text-right">
-                    {pillar.focus}
-                  </span>
-                </div>
-                <h3 className="text-lg font-display font-bold text-slate-900 dark:text-white mb-2">
-                  {pillar.title}
-                </h3>
-                <p
-                  className="text-sm font-medium text-slate-700 dark:text-neutral-300 leading-relaxed"
-                  style={{ textWrap: 'pretty' }}
-                >
-                  {pillar.summary}
-                </p>
-              </div>
-
-              <div className="pt-3 border-t-2 border-slate-100 dark:border-neutral-800 flex flex-wrap gap-2">
-                {pillar.repos.map((repo) => (
-                  <a
-                    key={repo.label}
-                    href={repo.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border-2 border-slate-900 dark:border-neutral-500 bg-slate-50 dark:bg-[#272727] text-[10px] font-mono-code font-bold uppercase text-slate-900 dark:text-white hover:bg-amber-100 dark:hover:bg-[#313131] transition-colors"
-                  >
-                    <Github className="w-3 h-3 shrink-0" />
-                    <span>{repo.label}</span>
-                    <ArrowUpRight className="w-3 h-3 shrink-0" />
-                  </a>
-                ))}
-              </div>
-            </motion.div>
-          ))}
-        </div>
       </div>
     </section>
   );

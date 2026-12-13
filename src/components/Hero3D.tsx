@@ -14,9 +14,9 @@ const CAD_MODES: { id: CadViewMode; label: string }[] = [
 ];
 
 const Hero3DSkeleton: React.FC = () => (
-  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-slate-100/70 dark:bg-[#161616]">
-    <div className="w-24 h-24 rounded-2xl border-2 border-slate-300 dark:border-neutral-700 animate-pulse bg-slate-200 dark:bg-neutral-800 mb-3" />
-    <span className="text-[11px] font-mono-code font-semibold uppercase tracking-wider text-slate-500 dark:text-neutral-400">
+  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-slate-100/70 dark:bg-[#181818]">
+    <div className="w-24 h-24 rounded-2xl border-2 border-slate-300 dark:border-neutral-700 animate-pulse bg-slate-200 dark:bg-[#272727] mb-3" />
+    <span className="text-[11px] font-mono-code font-semibold uppercase tracking-wider text-slate-600 dark:text-neutral-300">
       Initializing CAD Viewport...
     </span>
   </div>
@@ -96,7 +96,7 @@ const Hero3D: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => setMode(item.id)}
-                className={`px-2.5 py-1 text-[10px] font-mono-code font-bold uppercase rounded-md border-2 transition-transform duration-200 active:scale-95 ${
+                className={`px-2.5 py-1 text-[10px] font-mono-code font-bold uppercase whitespace-nowrap rounded-md border-2 transition-transform duration-200 active:scale-95 ${
                   active
                     ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white'
                     : 'bg-white/90 dark:bg-[#1f1f1f]/90 text-slate-800 dark:text-neutral-200 border-slate-900 dark:border-neutral-600 hover:bg-slate-100 dark:hover:bg-[#272727]'
@@ -122,21 +122,21 @@ const Hero3D: React.FC = () => {
 
       {/* Low-memory / legacy device fallback: zero WebGL RAM allocated until tapped */}
       {!isLoaded ? (
-        <div className="relative h-full w-full flex flex-col items-center justify-center p-6 text-center bg-slate-50 dark:bg-[#161616]">
+        <div className="relative h-full w-full flex flex-col items-center justify-center p-6 text-center bg-slate-50 dark:bg-[#181818]">
           <img
             src="/magfy_preview.png"
             alt="3D Optical Magnifier CAD Model Preview"
             className="w-40 h-40 object-contain mb-3 select-none"
             loading="lazy"
           />
-          <p className="text-xs font-mono-code text-slate-600 dark:text-neutral-400 mb-3 max-w-[230px]">
+          <p className="text-xs font-mono-code text-slate-600 dark:text-neutral-300 mb-3 max-w-[230px]">
             Interactive 3D Optical CAD Assembly
           </p>
           {profile.webglSupported && (
             <button
               type="button"
               onClick={() => setIsLoaded(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono-code font-bold uppercase rounded-lg border-2 border-slate-900 dark:border-white bg-amber-200 dark:bg-amber-400 text-slate-900 shadow-[2px_2px_0px_0px_#0f172a] active:scale-95 transition-transform"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono-code font-bold uppercase whitespace-nowrap rounded-lg border-2 border-slate-900 dark:border-white bg-amber-200 dark:bg-amber-400 text-slate-900 shadow-[2px_2px_0px_0px_#0f172a] active:scale-95 transition-transform"
             >
               <Box className="w-3.5 h-3.5" />
               Inspect 3D CAD
@@ -204,7 +204,7 @@ const Hero3D: React.FC = () => {
           </Suspense>
 
           <div className="absolute top-12 right-3.5 z-20 pointer-events-none hidden sm:block">
-            <span className="px-2 py-0.5 rounded border border-slate-300 dark:border-neutral-700 bg-white/80 dark:bg-[#181818]/80 text-[9px] font-mono-code font-bold uppercase text-slate-600 dark:text-neutral-400">
+            <span className="px-2 py-0.5 rounded border border-slate-300 dark:border-neutral-700 bg-white/80 dark:bg-[#181818]/80 text-[9px] font-mono-code font-bold uppercase text-slate-600 dark:text-neutral-300">
               magfy.stl • Optical CAD
             </span>
           </div>
