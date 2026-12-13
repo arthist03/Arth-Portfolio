@@ -2112,6 +2112,15 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     [activeStationId, telemetry.inPitLane, clearVictoryTimers]
   );
 
+  // Open Classic Website directly without driving into Pit Lane first
+  const handleDirectClassicSite = useCallback(() => {
+    setSectorMenuOpen(false);
+    setCameraMenuOpen(false);
+    setTimeMenuOpen(false);
+    pendingPitEnterRef.current = false;
+    onEnterPitStop?.();
+  }, [onEnterPitStop]);
+
   // Trigger Pit Stop: if already parked inside Pit Box on side road, open Classic Website right away;
   // otherwise drive to PIT_ENTRY_U, peel RIGHT into the C-shaped Pit Lane, park in Pit Box, and open Classic Website.
   const handleTriggerClassicPitStop = useCallback(() => {
@@ -3151,21 +3160,24 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                   </button>
                 );
               })}
-              <button
-                type="button"
-                onClick={handleTriggerClassicPitStop}
-                className="col-span-2 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-left transition-transform active:scale-[0.98]"
-              >
-                <div className="flex items-center gap-2 min-w-0">
+              <div className="col-span-2 grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleDirectClassicSite}
+                  className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98] ${primaryBtn}`}
+                >
+                  <Layers className="w-3.5 h-3.5 shrink-0" />
+                  <span>Classic Site</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTriggerClassicPitStop}
+                  className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98]"
+                >
                   <Flag className="w-3.5 h-3.5 shrink-0" />
-                  <span className="text-[12px] font-semibold truncate">
-                    Pit Stop · Classic Portfolio
-                  </span>
-                </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider opacity-85 shrink-0">
-                  Box Box
-                </span>
-              </button>
+                  <span>Pit Stop</span>
+                </button>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
@@ -3265,6 +3277,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                 onContactVictory={handleContactVictory}
                 onContactFailure={handleContactFailure}
                 onEnterClassicSite={handleTriggerClassicPitStop}
+                onOpenClassicDirect={handleDirectClassicSite}
               />
             </div>
           </motion.aside>
@@ -3346,6 +3359,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                 onContactVictory={handleContactVictory}
                 onContactFailure={handleContactFailure}
                 onEnterClassicSite={handleTriggerClassicPitStop}
+                onOpenClassicDirect={handleDirectClassicSite}
               />
             </div>
             </motion.section>
@@ -3603,6 +3617,22 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Desktop Direct Classic Website Shortcut (mirrors Exit Pit Stop button on Classic View) */}
+        <button
+          type="button"
+          onClick={handleDirectClassicSite}
+          title="Open Classic Website directly without Pit Stop"
+          aria-label="Open Classic Website directly"
+          className={`pointer-events-auto hidden xl:inline-flex items-center gap-2 fixed bottom-5 right-5 z-40 px-4 py-2.5 rounded-2xl text-[12px] font-semibold whitespace-nowrap shadow-xl border transition-transform duration-300 active:scale-[0.98] ${
+            isNight
+              ? 'bg-white text-slate-950 border-white/20 hover:bg-neutral-200'
+              : 'bg-slate-900 text-white border-slate-900 hover:bg-black'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5 shrink-0" />
+          <span>Classic Website</span>
+        </button>
       </div>
 
       {/* FULL-SCREEN APPLE KEYNOTE STATION REVEAL OVERLAY */}
@@ -3684,6 +3714,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                 onContactVictory={handleContactVictory}
                 onContactFailure={handleContactFailure}
                 onEnterClassicSite={handleTriggerClassicPitStop}
+                onOpenClassicDirect={handleDirectClassicSite}
               />
             </motion.section>
           </motion.div>

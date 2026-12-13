@@ -110,6 +110,7 @@ interface StationContentViewProps {
   onContactVictory?: (senderName: string) => void;
   onContactFailure?: (senderName: string, reason: string) => void;
   onEnterClassicSite?: () => void;
+  onOpenClassicDirect?: () => void;
 }
 
 /**
@@ -124,6 +125,7 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
   onContactVictory,
   onContactFailure,
   onEnterClassicSite,
+  onOpenClassicDirect,
 }) => {
   const [emailCopied, setEmailCopied] = useState(false);
   const [copiedBib, setCopiedBib] = useState(false);
@@ -292,15 +294,29 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
           </div>
         </div>
 
-        {onEnterClassicSite && (
-          <button
-            type="button"
-            onClick={onEnterClassicSite}
-            className="w-full py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold inline-flex items-center justify-center gap-2 transition-transform duration-300 active:scale-[0.98]"
-          >
-            <Flag className="w-3.5 h-3.5 shrink-0" />
-            <span>Pit Stop · Open Classic Portfolio</span>
-          </button>
+        {(onOpenClassicDirect || onEnterClassicSite) && (
+          <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2">
+            {onOpenClassicDirect && (
+              <button
+                type="button"
+                onClick={onOpenClassicDirect}
+                className={`w-full py-2.5 px-3 rounded-xl text-[11px] font-semibold whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-transform duration-300 active:scale-[0.98] ${primaryBtn}`}
+              >
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                <span>Classic Website</span>
+              </button>
+            )}
+            {onEnterClassicSite && (
+              <button
+                type="button"
+                onClick={onEnterClassicSite}
+                className="w-full py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-transform duration-300 active:scale-[0.98]"
+              >
+                <Flag className="w-3.5 h-3.5 shrink-0" />
+                <span>Drive Pit Stop</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
     );
