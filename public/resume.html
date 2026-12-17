@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Resume - Arth Kadiya | AI/ML &amp; Biomedical Engineer</title>
+    <meta
+      name="description"
+      content="Resume of Arth Kadiya - M.Tech in Medical Technologies at IIT Jodhpur &amp; AIIMS Jodhpur, specializing in Physical AI, Surgical Robotics, Computer Vision, and Clinical Biosignal ML."
+    />
+    <link rel="icon" type="image/jpeg" href="/Icon/AK.jpg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #f6f6f2;
+        --paper: #ffffff;
+        --ink: #0f172a;
+        --muted: #475569;
+        --border: #e2e8f0;
+        --accent: #0f172a;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: 'Geist', system-ui, -apple-system, sans-serif;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .toolbar {
+        max-width: 860px;
+        margin: 16px auto 0;
+        padding: 0 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 10px;
+        border: 2px solid var(--ink);
+        background: var(--paper);
+        color: var(--ink);
+        font-family: 'Geist Mono', monospace;
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        text-decoration: none;
+        cursor: pointer;
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s;
+      }
+
+      .btn:hover {
+        background: #fef08a;
+      }
+
+      .btn:active {
+        transform: scale(0.98);
+      }
+
+      .btn-primary {
+        background: var(--ink);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover {
+        background: #1e293b;
+      }
+
+      .sheet {
+        max-width: 860px;
+        margin: 16px auto 40px;
+        background: var(--paper);
+        border: 2px solid var(--ink);
+        border-radius: 14px;
+        padding: 36px 40px;
+      }
+
+      header {
+        border-bottom: 2px solid var(--ink);
+        padding-bottom: 18px;
+        margin-bottom: 20px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 16px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 30px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+      }
+
+      .subtitle {
+        margin: 4px 0 0;
+        font-size: 14px;
+        font-weight: 600;
+        color: #3730a3;
+      }
+
+      .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        font-family: 'Geist Mono', monospace;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .links a {
+        color: var(--ink);
+        text-decoration: none;
+        font-weight: 600;
+      }
+
+      .links a:hover {
+        text-decoration: underline;
+      }
+
+      section {
+        margin-bottom: 20px;
+      }
+
+      section:last-child {
+        margin-bottom: 0;
+      }
+
+      h2 {
+        margin: 0 0 10px;
+        font-family: 'Geist Mono', monospace;
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--ink);
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 4px;
+      }
+
+      .summary {
+        margin: 0;
+        font-size: 14px;
+        color: #1e293b;
+        text-wrap: pretty;
+      }
+
+      .entry {
+        margin-bottom: 14px;
+      }
+
+      .entry:last-child {
+        margin-bottom: 0;
+      }
+
+      .entry-head {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+      }
+
+      .entry-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .entry-org {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .entry-date {
+        font-family: 'Geist Mono', monospace;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      ul {
+        margin: 6px 0 0;
+        padding-left: 18px;
+      }
+
+      li {
+        font-size: 13.5px;
+        color: #334155;
+        margin-bottom: 4px;
+      }
+
+      .tag-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+      }
+
+      .tag {
+        font-family: 'Geist Mono', monospace;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: #f8fafc;
+        color: var(--ink);
+      }
+
+      @media (max-width: 640px) {
+        .sheet {
+          padding: 24px 18px;
+          margin: 12px 12px 32px;
+        }
+      }
+
+      @media print {
+        @page {
+          size: A4;
+          margin: 12mm;
+        }
+        body {
+          background: #ffffff;
+        }
+        .toolbar {
+          display: none;
+        }
+        .sheet {
+          border: none;
+          margin: 0;
+          padding: 0;
+          max-width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <a href="/" class="btn">&larr; Back to Portfolio</a>
+    </div>
+
+    <main class="sheet">
+      <header>
+        <div>
+          <h1>Arth Kadiya</h1>
+          <p class="subtitle">AI/ML &amp; Biomedical Engineer · IIT Jodhpur &amp; AIIMS Jodhpur</p>
+        </div>
+        <div class="links">
+          <a href="mailto:arthpk09@gmail.com">arthpk09@gmail.com</a>
+          <a href="https://arthkadiya.me/" target="_blank" rel="noopener noreferrer">arthkadiya.me</a>
+          <a href="https://github.com/arthist03" target="_blank" rel="noopener noreferrer">github.com/arthist03</a>
+          <a href="https://linkedin.com/in/arthkadiya" target="_blank" rel="noopener noreferrer">linkedin.com/in/arthkadiya</a>
+        </div>
+      </header>
+
+      <section>
+        <h2>Profile</h2>
+        <p class="summary">
+          Biomedical &amp; AI/ML engineer pursuing a joint Masters in Medical Technologies at IIT Jodhpur and AIIMS Jodhpur. Experienced in surgical robotics perception, clinical biosignal machine learning, edge diagnostics, and hospital instrumentation. Open to clinical ML engineering, surgical robotics, and medical device R&amp;D roles.
+        </p>
+      </section>
+
+      <section>
+        <h2>Education</h2>
+        <div class="entry">
+          <div class="entry-head">
+            <div>
+              <span class="entry-title">Masters in Medical Technologies</span>
+              <span class="entry-org"> - IIT Jodhpur &amp; AIIMS Jodhpur</span>
+            </div>
+            <span class="entry-date">2025 - 2027</span>
+          </div>
+          <ul>
+            <li>Joint postgraduate program focused on medical device engineering, clinical diagnostics, and applied healthcare AI.</li>
+          </ul>
+        </div>
+        <div class="entry">
+          <div class="entry-head">
+            <div>
+              <span class="entry-title">B.Tech in Biomedical Engineering</span>
+              <span class="entry-org"> - Manipal Institute of Technology, Manipal</span>
+            </div>
+            <span class="entry-date">2022 - 2025</span>
+          </div>
+          <ul>
+            <li>Focus on medical instrumentation, biosignal acquisition, biomechanics, and clinical systems; IEEE EMBS Manipal chapter contributor.</li>
+          </ul>
+        </div>
+        <div class="entry">
+          <div class="entry-head">
+            <div>
+              <span class="entry-title">Diploma in Biomedical Engineering</span>
+              <span class="entry-org"> - Ganpat University, Mehsana</span>
+            </div>
+            <span class="entry-date">2019 - 2022</span>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Experience</h2>
+        <div class="entry">
+          <div class="entry-head">
+            <div>
+              <span class="entry-title">AI/ML Engineering Intern</span>
+              <span class="entry-org"> - Sudhir Srivastava Innovations Pvt. Ltd.</span>
+            </div>
+            <span class="entry-date">Mar 2025 - Jul 2025</span>
+          </div>
+          <ul>
+            <li>Researched and implemented PyTorch computer vision and deep learning pipelines for surgical robotics tracking.</li>
+            <li>Integrated perception inference into real-time Unity and Vuforia surgical simulation environments for robotic workflow testing.</li>
+          </ul>
+        </div>
+        <div class="entry">
+          <div class="entry-head">
+            <div>
+              <span class="entry-title">Full Stack Web Developer</span>
+              <span class="entry-org"> - IEEE Bombay</span>
+            </div>
+            <span class="entry-date">Sep 2023 - Oct 2023</span>
+          </div>
+          <ul>
+            <li>Built modular responsive front-end components in Svelte, JavaScript, HTML5, and CSS3 for Developerstar.com.</li>
+            <li>Executed cross-device functional testing and layout verification prior to release.</li>
+          </ul>
+        </div>
+        <div class="entry">
+          <div class="entry-head">
+            <div>
+              <span class="entry-title">Biomedical Engineering Intern</span>
+              <span class="entry-org"> - Wockhardt Hospitals Ltd, Rajkot</span>
+            </div>
+            <span class="entry-date">Jun 2023 - Jul 2023</span>
+          </div>
+          <ul>
+            <li>Executed scheduled preventive maintenance, calibration checks, and electrical safety inspections across ICU and critical care units.</li>
+            <li>Supported frontline fault troubleshooting and clinical engineering readiness alongside senior hospital staff.</li>
+          </ul>
+        </div>
+        <div class="entry">
+          <div class="entry-head">
+            <div>
+              <span class="entry-title">Biomedical Engineering Intern</span>
+              <span class="entry-org"> - Zydus Hospitals, Ahmedabad</span>
+            </div>
+            <span class="entry-date">Apr 2022 - Jul 2022</span>
+          </div>
+          <ul>
+            <li>Assisted senior biomedical engineers with diagnostic instrumentation performance verification and calibration workflows.</li>
+            <li>Completed regulatory clinical safety documentation and routine operational readiness checks.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section>
+        <h2>Peer-Reviewed Publication</h2>
+        <div class="entry">
+          <div class="entry-head">
+            <span class="entry-title">Improved classification of term and preterm births from electrohysterogram signals using machine learning with model error features</span>
+            <span class="entry-date">Mar 2026</span>
+          </div>
+          <div class="entry-org">Omkar S. Powar, Arth Kadiya, Prakash Pawar, Mithun Kanchan · Discover Applied Sciences (Springer Nature), Vol. 8, Art. 526</div>
+          <ul>
+            <li>Evaluated 3-channel uterine EHG recordings across 300 pregnancies with an autoregressive model-error residual feature.</li>
+            <li>Achieved 92.50% classification accuracy and 94.69% AUC-ROC (Gradient Boosting), plus 92.36% accuracy and 95.85% AUC-ROC (SVM).</li>
+            <li>Open Access DOI: <a href="https://link.springer.com/article/10.1007/s42452-026-08571-8" target="_blank" rel="noopener noreferrer">10.1007/s42452-026-08571-8</a></li>
+          </ul>
+        </div>
+      </section>
+
+      <section>
+        <h2>Selected Projects &amp; Hardware Repositories</h2>
+        <div class="entry">
+          <div class="entry-head">
+            <span class="entry-title">AI-Assisted Ophthalmic Care App</span>
+            <span class="entry-date">Kotlin · Firebase · TensorFlow Lite</span>
+          </div>
+          <ul>
+            <li>Built an offline-capable Android retinal fundus screening app using quantized on-device TFLite inference and Firebase triage history sync (<a href="https://github.com/arthist03/Eye-Care-For-You" target="_blank" rel="noopener noreferrer">GitHub</a>).</li>
+          </ul>
+        </div>
+        <div class="entry">
+          <div class="entry-head">
+            <span class="entry-title">Real-Time Hand Gesture Classification &amp; Medical Manipulator</span>
+            <span class="entry-date">Python · OpenCV · MediaPipe · C++</span>
+          </div>
+          <ul>
+            <li>Engineered 21-landmark wrist-normalized hand tracking and temporal-smoothed CNN inference alongside dual-mode IMU manipulator control (<a href="https://github.com/arthist03/Gestural-Dual-Mode-Medical-Manipulator" target="_blank" rel="noopener noreferrer">GitHub</a>).</li>
+          </ul>
+        </div>
+        <div class="entry">
+          <div class="entry-head">
+            <span class="entry-title">Customer Churn Network &amp; Magic ML Workbench</span>
+            <span class="entry-date">Python · TensorFlow · Visualization</span>
+          </div>
+          <ul>
+            <li>Developed calibrated deep neural retention classifiers (<a href="https://github.com/arthist03/Predict-Customer-Churn" target="_blank" rel="noopener noreferrer">Predict-Customer-Churn</a>) and interactive decision-surface exploration tools (<a href="https://github.com/arthist03/Magic-ML" target="_blank" rel="noopener noreferrer">Magic-ML</a>).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section>
+        <h2>Technical Skills</h2>
+        <div class="tag-row">
+          <span class="tag">Python</span>
+          <span class="tag">PyTorch</span>
+          <span class="tag">TensorFlow / TFLite</span>
+          <span class="tag">OpenCV &amp; MediaPipe</span>
+          <span class="tag">Scikit-learn</span>
+          <span class="tag">Unity &amp; Vuforia</span>
+          <span class="tag">C++ / MATLAB</span>
+          <span class="tag">Kotlin &amp; Firebase</span>
+          <span class="tag">React / Vite / TypeScript</span>
+          <span class="tag">Clinical Device Calibration</span>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

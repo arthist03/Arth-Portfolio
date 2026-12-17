@@ -31,21 +31,24 @@ import {
   Terminal,
   BarChart3,
   X,
-  Flag,
+  Compass,
+  FileText,
 } from 'lucide-react';
 import ArthPP from '/Icon/pp.jpg';
 
 const Hero3D = lazy(() => import('./Hero3D'));
 
 export interface ClassicPortfolioViewProps {
+  initialSection?: string | null;
   onSelectProject: (project: ProjectItem) => void;
-  onExitPitStop: () => void;
+  onEnter3DWorld?: () => void;
   isModalOpen?: boolean;
 }
 
 export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
+  initialSection = null,
   onSelectProject,
-  onExitPitStop,
+  onEnter3DWorld,
   isModalOpen = false,
 }) => {
   const { scrollYProgress } = useScroll();
@@ -54,8 +57,25 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
 
   useEffect(() => {
+    if (initialSection && initialSection !== 'about') {
+      const scrollToTarget = () => {
+        const target = document.getElementById(initialSection);
+        if (target) {
+          const y = target.getBoundingClientRect().top + window.pageYOffset - 90;
+          window.scrollTo({ top: Math.max(0, y), behavior: 'auto' });
+          return true;
+        }
+        return false;
+      };
+      if (!scrollToTarget()) {
+        window.requestAnimationFrame(() => {
+          scrollToTarget();
+        });
+      }
+      return;
+    }
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [initialSection]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -63,13 +83,13 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
         e.preventDefault();
         setIsPaletteOpen((prev) => !prev);
       }
-      if (e.key === 'Escape' && !isPaletteOpen && !isModalOpen) {
-        onExitPitStop();
+      if (e.key === 'Escape' && !isPaletteOpen && !isModalOpen && onEnter3DWorld) {
+        onEnter3DWorld();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isPaletteOpen, isModalOpen, onExitPitStop]);
+  }, [isPaletteOpen, isModalOpen, onEnter3DWorld]);
 
   const visibleProjects = useMemo(
     () => getFilteredProjects(activeFilter, activeTech),
@@ -110,8 +130,8 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
 
       <Navbar
         onOpenCommandPalette={() => setIsPaletteOpen(true)}
-        onOpenWorld={onExitPitStop}
-        worldLabel="Exit Pit Stop"
+        onOpenWorld={onEnter3DWorld}
+        worldLabel="Enter 3D World"
       />
 
       <main id="main-content" className="max-w-6xl mx-auto px-4 pt-24 sm:pt-28 pb-16">
@@ -134,6 +154,29 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
           >
             Building intelligent diagnostic algorithms, computer vision pipelines, and surgical robotics hardware for clinical healthcare.
           </p>
+
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <a
+              href="/resume.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border-[3px] border-slate-900 dark:border-neutral-300 bg-amber-200 dark:bg-amber-400 text-slate-900 hover:bg-amber-300 font-mono-code text-xs font-bold uppercase whitespace-nowrap shadow-[4px_4px_0px_0px_#0f172a] dark:shadow-[4px_4px_0px_0px_#000000] transition-transform active:scale-95"
+            >
+              <FileText className="w-4 h-4 shrink-0" />
+              <span>View Resume</span>
+            </a>
+
+            {onEnter3DWorld && (
+              <button
+                type="button"
+                onClick={onEnter3DWorld}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border-[3px] border-slate-900 dark:border-white bg-red-600 hover:bg-red-700 text-white font-mono-code text-xs font-bold uppercase whitespace-nowrap shadow-[4px_4px_0px_0px_#0f172a] dark:shadow-[4px_4px_0px_0px_#000000] transition-transform active:scale-95"
+              >
+                <Compass className="w-4 h-4 shrink-0" />
+                <span>Enter 3D World</span>
+              </button>
+            )}
+          </div>
         </motion.header>
 
         <div
@@ -453,17 +496,18 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
       <Contact />
       <Footer />
 
-      {/* Sticky F1 Pit-Exit Floating Action */}
-      <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40">
-        <button
-          type="button"
-          onClick={onExitPitStop}
-          className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border-[3px] border-slate-900 dark:border-white bg-red-600 hover:bg-red-700 text-white font-mono-code text-xs font-bold uppercase whitespace-nowrap shadow-[4px_4px_0px_0px_#0f172a] dark:shadow-[4px_4px_0px_0px_#000000] transition-transform active:scale-95"
-        >
-          <Flag className="w-4 h-4 shrink-0" />
-          <span>Exit Pit Stop · Launch F1</span>
-        </button>
-      </div>
+      {onEnter3DWorld && (
+        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40">
+          <button
+            type="button"
+            onClick={onEnter3DWorld}
+            className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border-[3px] border-slate-900 dark:border-white bg-red-600 hover:bg-red-700 text-white font-mono-code text-xs font-bold uppercase whitespace-nowrap shadow-[4px_4px_0px_0px_#0f172a] dark:shadow-[4px_4px_0px_0px_#000000] transition-transform active:scale-95"
+          >
+            <Compass className="w-4 h-4 shrink-0" />
+            <span>Enter 3D World</span>
+          </button>
+        </div>
+      )}
 
       <CommandPalette
         isOpen={isPaletteOpen}

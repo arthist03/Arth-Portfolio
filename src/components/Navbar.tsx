@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Moon, Sun, Menu, X, Search, Compass } from 'lucide-react';
+import { Moon, Sun, Menu, X, Search, Compass, FileText } from 'lucide-react';
 import { useTheme } from './themeStore';
 import AKimage from '/Icon/AK.jpg';
 
@@ -13,7 +13,7 @@ interface NavbarProps {
 const Navbar: React.FC<NavbarProps> = ({
   onOpenCommandPalette,
   onOpenWorld,
-  worldLabel = '3D World',
+  worldLabel = 'Enter 3D World',
 }) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -80,6 +80,16 @@ const Navbar: React.FC<NavbarProps> = ({
               </button>
             ))}
 
+            <a
+              href="/resume.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-1 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border-2 border-slate-900 dark:border-neutral-300 bg-amber-200 dark:bg-amber-400 text-slate-900 text-[11px] font-mono-code font-bold uppercase whitespace-nowrap shadow-[2px_2px_0px_0px_#0f172a] hover:bg-amber-300 transition-transform active:scale-[0.98]"
+            >
+              <FileText className="w-3.5 h-3.5 shrink-0" />
+              <span>Resume</span>
+            </a>
+
             {onOpenWorld && (
               <button
                 type="button"
@@ -113,12 +123,22 @@ const Navbar: React.FC<NavbarProps> = ({
 
           {/* Mobile Controls */}
           <div className="md:hidden flex items-center gap-1.5">
+            <a
+              href="/resume.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="View Resume"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-amber-200 dark:bg-amber-400 text-slate-900 border-2 border-slate-900 dark:border-white text-[10px] font-mono-code font-bold uppercase active:scale-95 transition-transform"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>CV</span>
+            </a>
             {onOpenWorld && (
               <button
                 type="button"
                 onClick={onOpenWorld}
-                aria-label="Drive 3D World"
-                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-amber-300 dark:bg-amber-400 text-slate-900 border-2 border-slate-900 dark:border-white text-[10px] font-mono-code font-bold uppercase active:scale-95 transition-transform"
+                aria-label="Enter 3D World"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-red-600 text-white border-2 border-slate-900 dark:border-white text-[10px] font-mono-code font-bold uppercase active:scale-95 transition-transform"
               >
                 <Compass className="w-3.5 h-3.5" />
                 <span>3D</span>
@@ -171,6 +191,16 @@ const Navbar: React.FC<NavbarProps> = ({
               className="fixed top-20 left-1/2 z-50 w-[94%] max-w-sm rounded-xl bg-white dark:bg-[#1f1f1f] border-[3px] border-slate-900 dark:border-neutral-300 shadow-[6px_6px_0px_0px_#0f172a] dark:shadow-[6px_6px_0px_0px_#000000] p-3 md:hidden"
             >
               <div className="flex flex-col space-y-1">
+                <a
+                  href="/resume.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="w-full flex items-center justify-between px-4 py-3 bg-amber-200 dark:bg-amber-400 text-slate-900 rounded-lg font-mono-code font-bold text-xs uppercase tracking-wider border-2 border-slate-900 active:scale-[0.98]"
+                >
+                  <span>View Resume</span>
+                  <FileText className="w-4 h-4" />
+                </a>
                 {onOpenWorld && (
                   <button
                     type="button"
@@ -178,9 +208,9 @@ const Navbar: React.FC<NavbarProps> = ({
                       setIsMobileMenuOpen(false);
                       onOpenWorld();
                     }}
-                    className="w-full flex items-center justify-between px-4 py-3 bg-amber-200 dark:bg-amber-400 text-slate-900 rounded-lg font-mono-code font-bold text-xs uppercase tracking-wider border-2 border-slate-900 active:scale-[0.98]"
+                    className="w-full flex items-center justify-between px-4 py-3 bg-red-600 text-white rounded-lg font-mono-code font-bold text-xs uppercase tracking-wider border-2 border-slate-900 active:scale-[0.98]"
                   >
-                    <span>Drive 3D MedTech World</span>
+                    <span>Enter 3D World</span>
                     <Compass className="w-4 h-4" />
                   </button>
                 )}

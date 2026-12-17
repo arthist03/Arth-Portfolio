@@ -1,39 +1,31 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { AnimatePresence, motion } from 'framer-motion';
-import { MapPin, Navigation } from 'lucide-react';
+import { Navigation } from 'lucide-react';
 import {
-  PIT_STOP_SPEC,
   STATIONS,
   StationSpec,
   createJourneyCurve,
-  createPitLaneCurve,
 } from './journeySpline';
 
 export interface CircuitMinimapProps {
   curve?: THREE.CatmullRomCurve3;
-  pitCurve?: THREE.CatmullRomCurve3;
   lapPct: number;
-  inPitLane: boolean;
   carU: number;
-  carPitT: number;
   activeStationId: StationSpec['id'] | null;
   isNight: boolean;
   surfaceStyle: React.CSSProperties;
   svgClassName?: string;
   onSelectStation: (station: StationSpec) => void;
-  onSelectPitStop: () => void;
 }
 
 interface ProjectedTrackMap {
   viewBoxW: number;
   viewBoxH: number;
   mainPath: string;
-  pitPath: string;
   straightPath: string;
   startFinish: { x: number; y: number };
   stationNodes: { spec: StationSpec; x: number; y: number }[];
-  pitNode: { x: number; y: number };
   projectWorld: (wx: number, wz: number) => { x: number; y: number };
 }
 
@@ -47,19 +39,12 @@ const PAD_Y = 9;
  * (straight Pit/Home sector along the bottom moving left-to-right, Pit Lane alongside, and
  * Suzuka/Silverstone S-curve zigzags sweeping across the top).
  */
-function buildProjectedMap(
-  curve: THREE.CatmullRomCurve3,
-  pitCurve: THREE.CatmullRomCurve3
-): ProjectedTrackMap {
+function buildProjectedMap(curve: THREE.CatmullRomCurve3): ProjectedTrackMap {
   const sampleCount = 260;
   const rawMain: THREE.Vector3[] = [];
-  const rawPit: THREE.Vector3[] = [];
 
   for (let i = 0; i < sampleCount; i++) {
     rawMain.push(curve.getPointAt(i / sampleCount));
-  }
-  for (let i = 0; i <= 48; i++) {
-    rawPit.push(pitCurve.getPointAt(i / 48));
   }
 
   let minZ = Infinity;
@@ -74,7 +59,6 @@ function buildProjectedMap(
     if (pt.x > maxX) maxX = pt.x;
   };
   rawMain.forEach(scan);
-  rawPit.forEach(scan);
 
   const spanZ = Math.max(1, maxZ - minZ);
   const spanX = Math.max(1, maxX - minX);
@@ -97,14 +81,7 @@ function buildProjectedMap(
       })
       .join(' ') + ' Z';
 
-  const pitPath = rawPit
-    .map((p, idx) => {
-      const pt = projectWorld(p.x, p.z);
-      return `${idx === 0 ? 'M' : 'L'}${pt.x} ${pt.y}`;
-    })
-    .join(' ');
-
-  // Highlight the pit/start straight (u from 0.855 through 0 to 0.025)
+  // Highlight the Start/Finish straight (u from 0.855 through 0 to 0.025)
   const straightPts: THREE.Vector3[] = [];
   for (let k = 0; k <= 48; k++) {
     const u = (0.855 + (k / 48) * 0.17) % 1;
@@ -126,49 +103,37 @@ function buildProjectedMap(
     return { spec, ...projected };
   });
 
-  const pitMid = pitCurve.getPointAt(0.5);
-  const pitNode = projectWorld(pitMid.x, pitMid.z);
-
   return {
     viewBoxW: VIEW_W,
     viewBoxH: VIEW_H,
     mainPath,
-    pitPath,
     straightPath,
     startFinish,
     stationNodes,
-    pitNode,
     projectWorld,
   };
 }
 
 export const CircuitMinimap: React.FC<CircuitMinimapProps> = ({
   curve: curveProp,
-  pitCurve: pitCurveProp,
   lapPct,
-  inPitLane,
   carU,
-  carPitT,
   activeStationId,
   isNight,
   surfaceStyle,
   svgClassName = 'w-[66px] h-[34px] sm:w-[74px] sm:h-[36px]',
   onSelectStation,
-  onSelectPitStop,
 }) => {
   const [expanded, setExpanded] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const curve = useMemo(() => curveProp ?? createJourneyCurve(), [curveProp]);
-  const pitCurve = useMemo(() => pitCurveProp ?? createPitLaneCurve(curve), [pitCurveProp, curve]);
-  const map = useMemo(() => buildProjectedMap(curve, pitCurve), [curve, pitCurve]);
+  const map = useMemo(() => buildProjectedMap(curve), [curve]);
 
   const carMarker = useMemo(() => {
-    const wp = inPitLane
-      ? pitCurve.getPointAt(Math.max(0, Math.min(1, carPitT)))
-      : curve.getPointAt(((carU % 1) + 1) % 1);
+    const wp = curve.getPointAt(((carU % 1) + 1) % 1);
     return map.projectWorld(wp.x, wp.z);
-  }, [curve, pitCurve, map, inPitLane, carU, carPitT]);
+  }, [curve, map, carU]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -208,15 +173,6 @@ export const CircuitMinimap: React.FC<CircuitMinimapProps> = ({
           className={`${svgClassName} shrink-0 overflow-visible`}
           aria-hidden="true"
         >
-          <path
-            d={map.pitPath}
-            fill="none"
-            stroke="#ef4444"
-            strokeOpacity={0.65}
-            strokeWidth={3.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
           <path
             d={map.mainPath}
             fill="none"
@@ -286,7 +242,7 @@ export const CircuitMinimap: React.FC<CircuitMinimapProps> = ({
                   isNight ? 'text-neutral-300' : 'text-slate-600'
                 }`}
               >
-                768 m Zigzag · Pit Straight · {lapPct}%
+                768 m Zigzag · {lapPct}%
               </span>
             </div>
 
@@ -299,15 +255,6 @@ export const CircuitMinimap: React.FC<CircuitMinimapProps> = ({
                 viewBox={`0 0 ${map.viewBoxW} ${map.viewBoxH}`}
                 className="w-full h-[88px] sm:h-[98px] overflow-visible"
               >
-                <path
-                  d={map.pitPath}
-                  fill="none"
-                  stroke="#ef4444"
-                  strokeOpacity={0.75}
-                  strokeWidth={3.2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
                 <path
                   d={map.mainPath}
                   fill="none"
@@ -358,23 +305,6 @@ export const CircuitMinimap: React.FC<CircuitMinimapProps> = ({
                   );
                 })}
 
-                <g
-                  onClick={() => {
-                    onSelectPitStop();
-                    setExpanded(false);
-                  }}
-                  className="cursor-pointer"
-                >
-                  <circle
-                    cx={map.pitNode.x}
-                    cy={map.pitNode.y}
-                    r={3.8}
-                    fill={PIT_STOP_SPEC.accentHex}
-                    stroke="#ffffff"
-                    strokeWidth={1.3}
-                  />
-                </g>
-
                 <circle cx={carMarker.x} cy={carMarker.y} r={8.5} fill="#ef4444" fillOpacity={0.28} />
                 <circle
                   cx={carMarker.x}
@@ -417,27 +347,6 @@ export const CircuitMinimap: React.FC<CircuitMinimapProps> = ({
                 );
               })}
             </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                onSelectPitStop();
-                setExpanded(false);
-              }}
-              className={`mt-1.5 w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-colors active:scale-[0.98] ${
-                inPitLane
-                  ? 'bg-red-600 text-white'
-                  : isNight
-                    ? 'bg-red-500/15 hover:bg-red-500/25 text-red-300'
-                    : 'bg-red-50 hover:bg-red-100 text-red-700'
-              }`}
-            >
-              <span className="flex items-center gap-1.5">
-                <MapPin className="w-3 h-3" />
-                Pit Lane · Classic Portfolio
-              </span>
-              <span>Go</span>
-            </button>
           </motion.div>
         )}
       </AnimatePresence>

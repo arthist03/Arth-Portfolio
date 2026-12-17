@@ -10,13 +10,17 @@ const ClassicPortfolioView = lazy(() => import('./components/ClassicPortfolioVie
 
 function App() {
   const profile = useMemo(() => getDeviceProfile(), []);
+  const startInQuickView =
+    !profile.webglSupported || profile.deviceClass === 'mobile' || profile.tier === 'low';
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [mountWorld, setMountWorld] = useState(false);
-  const [loaderPhase, setLoaderPhase] = useState<AKLoaderPhase | 'done'>('enter_slam');
-  const [inClassicPitStop, setInClassicPitStop] = useState(() => !profile.webglSupported);
-  const [pitExitSignal, setPitExitSignal] = useState(0);
+  const [loaderPhase, setLoaderPhase] = useState<AKLoaderPhase | 'done'>(() =>
+    startInQuickView ? 'done' : 'enter_slam'
+  );
+  const [inQuickView, setInQuickView] = useState(() => startInQuickView);
+  const [quickViewSection, setQuickViewSection] = useState<string | null>(null);
 
-  const sceneReadyRef = useRef(!profile.webglSupported);
+  const sceneReadyRef = useRef(startInQuickView);
   const loaderStartRef = useRef<number>(performance.now());
   const exitTimerRef = useRef<number | null>(null);
 
@@ -32,6 +36,8 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (startInQuickView) return;
+
     const tMount = window.setTimeout(() => {
       if (profile.webglSupported) {
         setMountWorld(true);
@@ -56,7 +62,7 @@ function App() {
       window.clearTimeout(tFailSafe);
       if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
     };
-  }, [triggerExitSequence, profile.webglSupported]);
+  }, [triggerExitSequence, profile.webglSupported, startInQuickView]);
 
   const handleSceneReady = useCallback(() => {
     sceneReadyRef.current = true;
@@ -75,14 +81,18 @@ function App() {
     }, 900);
   }, [triggerExitSequence]);
 
-  const handleEnterPitStop = useCallback(() => {
-    setInClassicPitStop(true);
+  const handleOpenQuickView = useCallback((sectionId?: string) => {
+    setQuickViewSection(sectionId ?? null);
+    setInQuickView(true);
   }, []);
 
-  const handleExitPitStop = useCallback(() => {
-    setInClassicPitStop(false);
-    setPitExitSignal((c) => c + 1);
-  }, []);
+  const handleEnter3DWorld = useCallback(() => {
+    if (!profile.webglSupported) return;
+    if (!mountWorld) {
+      setMountWorld(true);
+    }
+    setInQuickView(false);
+  }, [mountWorld, profile.webglSupported]);
 
   return (
     <ThemeProvider>
@@ -90,28 +100,28 @@ function App() {
         {mountWorld && profile.webglSupported && (
           <Suspense fallback={null}>
             <MedTechRoverWorld
-              isOpen={!inClassicPitStop}
+              isOpen={!inQuickView}
               onSelectProject={setSelectedProject}
               isModalOpen={Boolean(selectedProject)}
               onSceneReady={handleSceneReady}
               onReplayBoot={handleReplayBoot}
-              onEnterPitStop={handleEnterPitStop}
-              pitExitSignal={pitExitSignal}
+              onOpenQuickView={handleOpenQuickView}
             />
           </Suspense>
         )}
 
-        {inClassicPitStop && (
+        {inQuickView && (
           <Suspense
             fallback={
               <div className="min-h-screen bg-[#fbfaf5] dark:bg-[#181818] text-slate-900 dark:text-white flex items-center justify-center font-mono-code text-xs uppercase tracking-wider">
-                Entering Classic Website Pit Box...
+                Loading Quick View...
               </div>
             }
           >
             <ClassicPortfolioView
+              initialSection={quickViewSection}
               onSelectProject={setSelectedProject}
-              onExitPitStop={handleExitPitStop}
+              onEnter3DWorld={profile.webglSupported ? handleEnter3DWorld : undefined}
               isModalOpen={Boolean(selectedProject)}
             />
           </Suspense>

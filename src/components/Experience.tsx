@@ -6,6 +6,7 @@ interface ExperienceItem {
   company: string;
   period: string;
   description: string;
+  highlights: string[];
   technologies: string[];
   image: string;
 }
@@ -17,6 +18,10 @@ const Experience = () => {
       company: 'Sudhir Srivastava Innovations Pvt. Ltd.',
       period: 'March 2025 - July 2025',
       description: 'Researched and implemented computer vision and deep learning models for medical robotics tracking and simulation environments.',
+      highlights: [
+        'Developed and evaluated PyTorch computer vision tracking models tailored for surgical instrument perception.',
+        'Integrated perception inference pipelines into real-time Unity and Vuforia surgical robotics simulation scenes.',
+      ],
       technologies: ['Python', 'PyTorch', 'Unity', 'Vuforia'],
       image: 'https://picknik.ai/assets/images/our-clients/SSInnovations.png',
     },
@@ -25,6 +30,10 @@ const Experience = () => {
       company: 'IEEE Bombay',
       period: 'September 2023 - October 2023',
       description: 'Collaborated on the front-end architecture and module development for Developerstar.com, implementing responsive components and functional testing.',
+      highlights: [
+        'Built reusable responsive UI modules in Svelte, JavaScript, HTML5, and CSS3 for Developerstar.com.',
+        'Executed cross-device functional QA and responsive layout verification ahead of production release.',
+      ],
       technologies: ['Svelte', 'JavaScript', 'HTML5', 'CSS3'],
       image: 'https://ieeebombay.org/wp-content/uploads/2023/02/IEEE_BS_New_Logo_with_Killa-removebg-preview.png',
     },
@@ -33,6 +42,10 @@ const Experience = () => {
       company: 'Wockhardt Hospitals Ltd, Rajkot',
       period: 'June 2023 - July 2023',
       description: 'Conducted scheduled preventive maintenance, safety inspections, and functional troubleshooting on clinical equipment across critical care units.',
+      highlights: [
+        'Completed scheduled calibration checks and electrical safety inspections for critical care and ICU instrumentation.',
+        'Supported frontline fault isolation and corrective troubleshooting to sustain hospital uptime.',
+      ],
       technologies: ['Device Maintenance', 'Calibration', 'Troubleshooting', 'Clinical Support'],
       image: 'https://th.bing.com/th/id/OIP.cjdU01fCkHQEumd_XcAyzAHaCn?w=350&h=123&c=7&r=0&o=5&dpr=1.3&pid=1.7',
     },
@@ -41,6 +54,10 @@ const Experience = () => {
       company: 'Zydus Hospitals, Ahmedabad',
       period: 'April 2022 - July 2022',
       description: 'Assisted senior biomedical engineers with device performance verification, regulatory safety protocols, and operational upkeep of diagnostic instrumentation.',
+      highlights: [
+        'Executed diagnostic system performance verification and preventive inspection logs under senior engineers.',
+        'Maintained regulatory clinical safety documentation across hospital diagnostic departments.',
+      ],
       technologies: ['Diagnostic Systems', 'Safety Standards', 'Device Testing', 'Documentation'],
       image: 'https://zydushospitals.com/images/gallery/ahmedabad-gallery-19.jpg',
     },
@@ -118,11 +135,19 @@ const Experience = () => {
                     </div>
 
                     <p
-                      className="text-slate-700 dark:text-neutral-300 text-sm font-medium leading-relaxed mb-5 max-w-[68ch]"
+                      className="text-slate-700 dark:text-neutral-300 text-sm font-medium leading-relaxed mb-3 max-w-[68ch]"
                       style={{ textWrap: 'pretty' }}
                     >
                       {exp.description}
                     </p>
+
+                    <ul className="list-disc pl-5 space-y-1.5 mb-5 max-w-[68ch] text-xs sm:text-sm text-slate-700 dark:text-neutral-300">
+                      {exp.highlights.map((bullet) => (
+                        <li key={bullet} style={{ textWrap: 'pretty' }}>
+                          {bullet}
+                        </li>
+                      ))}
+                    </ul>
 
                     {/* Tech Pills */}
                     <div className="flex flex-wrap gap-2.5">

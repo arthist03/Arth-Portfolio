@@ -1,13 +1,20 @@
 import React, { useState, useRef } from "react";
 import { motion } from "framer-motion";
-import { Send, Github, Linkedin, Mail, Loader2 } from "lucide-react";
+import { Send, Github, Linkedin, Mail, Loader2, Copy, Check, FileText } from "lucide-react";
 import emailjs from "@emailjs/browser";
 import { buildSafeMailtoHref, validateContactForm } from "../utils/contactSecurity";
 
 const Contact = () => {
   const formRef = useRef<HTMLFormElement>(null);
   const lastSentAtRef = useRef(0);
+  const [emailCopied, setEmailCopied] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleCopyEmail = () => {
+    navigator.clipboard?.writeText("arthpk09@gmail.com").catch(() => undefined);
+    setEmailCopied(true);
+    window.setTimeout(() => setEmailCopied(false), 2000);
+  };
   const [submitStatus, setSubmitStatus] = useState<{
     type: "success" | "error" | null;
     message: string;
@@ -94,40 +101,62 @@ const Contact = () => {
               Get in Touch
             </h3>
             <p className="text-slate-700 dark:text-neutral-300 text-sm font-medium leading-relaxed">
-              Open to discussions regarding clinical engineering, research collaborations, medical device development, or technical roles. Send a message below or connect directly via email and LinkedIn.
+              Open to AI/ML Engineer, Biomedical Engineer, and Surgical Robotics R&amp;D roles or research collaborations. Reach out directly in one click or send a message below.
             </p>
             
-            <div className="pt-4 space-y-4">
-              {[
-                { 
-                  name: "GitHub", 
-                  href: "https://github.com/arthist03", 
-                  icon: Github,
-                },
-                { 
-                  name: "LinkedIn", 
-                  href: "https://linkedin.com/in/arthkadiya", 
-                  icon: Linkedin,
-                },
-                { 
-                  name: "Email", 
-                  href: "mailto:arthpk09@gmail.com", 
-                  icon: Mail,
-                }
-              ].map((social) => (
-                <a
-                  key={social.name}
-                  href={social.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center space-x-3.5 text-slate-900 dark:text-white hover:underline decoration-2 font-mono-code text-sm font-bold uppercase tracking-wider group"
-                >
-                  <div className="p-2.5 rounded-lg border-2 border-slate-900 dark:border-white bg-white dark:bg-[#272727] text-slate-900 dark:text-white shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#000000] group-hover:translate-x-[1px] group-hover:translate-y-[1px] group-hover:shadow-[1px_1px_0px_0px_#0f172a] dark:group-hover:shadow-[1px_1px_0px_0px_#000000] transition-all">
-                    <social.icon className="w-5 h-5 shrink-0" />
-                  </div>
-                  <span>{social.name}</span>
-                </a>
-              ))}
+            <div className="pt-2 space-y-3">
+              <button
+                type="button"
+                onClick={handleCopyEmail}
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border-[3px] border-slate-900 dark:border-neutral-300 bg-white dark:bg-[#272727] text-slate-900 dark:text-white font-mono-code text-xs sm:text-sm font-bold shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#000000] hover:bg-amber-100 dark:hover:bg-[#313131] transition-transform active:scale-[0.98]"
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <Mail className="w-4 h-4 shrink-0" />
+                  <span className="truncate">arthpk09@gmail.com</span>
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 text-[10px] uppercase shrink-0">
+                  {emailCopied ? (
+                    <>
+                      <Check className="w-3 h-3" /> Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" /> Copy Email
+                    </>
+                  )}
+                </span>
+              </button>
+
+              <div className="flex flex-wrap gap-2.5">
+                {[
+                  {
+                    name: "GitHub",
+                    href: "https://github.com/arthist03",
+                    icon: Github,
+                  },
+                  {
+                    name: "LinkedIn",
+                    href: "https://linkedin.com/in/arthkadiya",
+                    icon: Linkedin,
+                  },
+                  {
+                    name: "Resume",
+                    href: "/resume.html",
+                    icon: FileText,
+                  },
+                ].map((social) => (
+                  <a
+                    key={social.name}
+                    href={social.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border-2 border-slate-900 dark:border-neutral-300 bg-white dark:bg-[#272727] text-slate-900 dark:text-white font-mono-code text-xs font-bold uppercase tracking-wider shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#000000] hover:bg-amber-200 dark:hover:bg-amber-400 dark:hover:text-slate-950 transition-transform active:scale-95"
+                  >
+                    <social.icon className="w-4 h-4 shrink-0" />
+                    <span>{social.name}</span>
+                  </a>
+                ))}
+              </div>
             </div>
           </motion.div>
 

@@ -18,11 +18,6 @@ import { createTubeCurveGeometry } from './sculptedGeometries';
 import {
   buildJourneyRoadGeometries,
   buildTerrainSampler,
-  createPitLaneCurve,
-  PIT_BOX_T,
-  PIT_ENTRY_U,
-  PIT_EXIT_U,
-  PIT_STOP_SPEC,
   STATIONS,
   StationId,
   StationSpec,
@@ -30,7 +25,6 @@ import {
 
 interface WorldLandmarksProps {
   curve: THREE.CatmullRomCurve3;
-  pitCurve?: THREE.CatmullRomCurve3;
   isNight: boolean;
   wetRoad?: boolean;
   activeStationId: StationId | null;
@@ -441,594 +435,6 @@ const EducationOverRoadArch: React.FC<{ isNight: boolean }> = ({ isNight }) => {
   );
 };
 
-function createPitSpeedBoardTexture(num: string, sub: string, bg: string): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(0, 0, 256, 256);
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(10, 10, 236, 236);
-  ctx.fillStyle = bg;
-  ctx.fillRect(20, 20, 216, 152);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 108px "Manrope", "Geist", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(num, 128, 100);
-  ctx.font = '700 28px "Geist Mono", monospace';
-  ctx.fillStyle = '#e2e8f0';
-  ctx.fillText(sub, 128, 210);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function createPitBoxFloorTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 1024;
-  const ctx = canvas.getContext('2d')!;
-  ctx.clearRect(0, 0, 512, 1024);
-
-  // Translucent dark-charcoal rubberized pit apron stain inside box
-  ctx.fillStyle = 'rgba(10, 12, 18, 0.55)';
-  ctx.fillRect(36, 40, 440, 944);
-
-  // Twin racing tire burn tracks inside stall
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-  ctx.fillRect(104, 140, 68, 760);
-  ctx.fillRect(340, 140, 68, 760);
-
-  // Outer red & white F1 Pit Box boundary rails
-  ctx.fillStyle = '#dc2626';
-  ctx.fillRect(24, 32, 22, 960);
-  ctx.fillRect(466, 32, 22, 960);
-  ctx.fillStyle = '#f8fafc';
-  for (let y = 32; y < 992; y += 96) {
-    ctx.fillRect(24, y, 22, 44);
-    ctx.fillRect(466, y, 22, 44);
-  }
-
-  // Front crisp white STOP box line + yellow front-jack T-mark
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(24, 32, 464, 34);
-  ctx.fillStyle = '#facc15';
-  ctx.fillRect(96, 154, 320, 26);
-  ctx.fillRect(240, 96, 32, 84);
-
-  // Stenciled "BOX // ARTH 09" & "CLASSIC" floor marking
-  ctx.fillStyle = 'rgba(248, 250, 252, 0.88)';
-  ctx.font = '800 54px "Manrope", "Geist", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('BOX · #09', 256, 780);
-  ctx.fillStyle = '#ef4444';
-  ctx.font = '700 32px "Geist Mono", monospace';
-  ctx.fillText('PIT STOP AREA', 256, 842);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function createPitGarageInteriorTexture(bayNum: string, isHeroBay: boolean): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d')!;
-
-  // Clean silver/charcoal composite pit garage walls
-  ctx.fillStyle = '#181c24';
-  ctx.fillRect(0, 0, 512, 512);
-  ctx.fillStyle = '#232834';
-  for (let x = 0; x < 512; x += 64) {
-    ctx.fillRect(x + 2, 0, 60, 512);
-  }
-
-  // Overhead Scuderia/MedTech fascia stripe & illuminated soffit
-  ctx.fillStyle = isHeroBay ? '#dc2626' : '#1e293b';
-  ctx.fillRect(0, 0, 512, 82);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 34px "Manrope", "Geist", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(isHeroBay ? 'GARAGE 09 · ARTH KADIYA' : `TEAM BAY ${bayNum}`, 256, 42);
-
-  // Interior red tool drawer cabinets at bottom
-  ctx.fillStyle = '#b91c1c';
-  ctx.fillRect(28, 360, 210, 128);
-  ctx.fillRect(274, 360, 210, 128);
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 4;
-  for (let dy = 382; dy < 480; dy += 24) {
-    ctx.beginPath();
-    ctx.moveTo(36, dy);
-    ctx.lineTo(230, dy);
-    ctx.moveTo(282, dy);
-    ctx.lineTo(476, dy);
-    ctx.stroke();
-  }
-
-  // Telemetry monitor array mounted on rear garage wall
-  ctx.fillStyle = '#090d16';
-  ctx.fillRect(66, 120, 380, 180);
-  ctx.strokeStyle = '#475569';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(66, 120, 380, 180);
-
-  // Stylized telemetry bars & waveform inside monitors
-  ctx.fillStyle = '#10b981';
-  ctx.font = '700 22px "Geist Mono", monospace';
-  ctx.textAlign = 'left';
-  ctx.fillText('TELEMETRY // CAR 09 READY', 86, 158);
-  ctx.fillStyle = '#38bdf8';
-  ctx.fillText('TIRE TEMP: 94 C   FUEL: OK', 86, 198);
-  ctx.fillStyle = '#facc15';
-  ctx.fillText('CLASSIC SITE PORTAL: LIVE', 86, 238);
-  ctx.fillStyle = '#dc2626';
-  ctx.fillRect(86, 266, 320, 10);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function createPaddockGlassTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
-
-  ctx.fillStyle = '#0b1220';
-  ctx.fillRect(0, 0, 1024, 256);
-
-  // Subtle warm hospitality suite interior ceiling glow patches inside glass windows
-  for (let wx = 20; wx < 1000; wx += 128) {
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
-    ctx.fillRect(wx + 8, 22, 108, 190);
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
-    ctx.fillRect(wx + 24, 34, 76, 18);
-  }
-
-  // Brushed aluminum curtain-wall window mullions
-  ctx.fillStyle = '#64748b';
-  for (let mx = 0; mx <= 1024; mx += 128) {
-    ctx.fillRect(mx, 0, 10, 256);
-  }
-  ctx.fillRect(0, 0, 1024, 14);
-  ctx.fillRect(0, 240, 1024, 16);
-
-  // Bold Scuderia header plate
-  ctx.fillStyle = '#dc2626';
-  ctx.fillRect(262, 0, 500, 74);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 40px "Manrope", "Geist", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('PIT STOP · CLASSIC SITE', 512, 38);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function createPitWallTimingTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#060911';
-  ctx.fillRect(0, 0, 512, 256);
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(6, 6, 500, 244);
-
-  const rows = [
-    ['P1', 'ARTH #09', '1:21.482', '#10b981'],
-    ['S1', '24.810', 'PURPLE', '#a855f7'],
-    ['S2', '31.204', 'GREEN', '#22c55e'],
-    ['PIT', 'BOX BOX', 'CLASSIC', '#ef4444'],
-  ];
-  rows.forEach(([k, v, s, col], i) => {
-    const y = 34 + i * 54;
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(18, y, 476, 42);
-    ctx.fillStyle = col;
-    ctx.fillRect(18, y, 10, 42);
-    ctx.font = '700 22px "Geist Mono", monospace';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillText(k, 40, y + 22);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(v, 118, y + 22);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = col;
-    ctx.fillText(s, 478, y + 22);
-  });
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/**
- * Full 3D Formula 1 Pit Stop Complex matching real FIA GP Pit Lane architecture:
- * - Long 8-Bay Uniform Silver Concrete Pit Building (52m) with recessed bays & center Garage 09 highlight
- * - Continuous Concrete FIA Pit Wall + Wire Debris Catch Fence + 7 Team Pit-Wall Timing Stands
- * - Continuous Pit Apron Walkway & Bright Orange/Red Pit Box Stall centered at t = 0.50
- * - Side 80 km/h FIA Speed Limit & Pit Exit Markers + Wheel-Gun Boom & 5-Lamp Release Bar
- */
-const PIT_GARAGE_BAY_NUMBERS = ['06', '07', '08', '09', '10', '11', '12'] as const;
-
-const PitLaneComplex3D: React.FC<{
-  pitCurve: THREE.CatmullRomCurve3;
-  isNight: boolean;
-  isActiveStop: boolean;
-}> = ({ pitCurve, isNight, isActiveStop }) => {
-  const speed80Tex = useMemo(() => createPitSpeedBoardTexture('80', 'PIT LIMIT', '#1d4ed8'), []);
-  const exitGoTex = useMemo(() => createPitSpeedBoardTexture('GO', 'PIT EXIT', '#047857'), []);
-  const boxFloorTex = useMemo(() => createPitBoxFloorTexture(), []);
-  const bayTextures = useMemo(
-    () => PIT_GARAGE_BAY_NUMBERS.map((num) => createPitGarageInteriorTexture(num, num === '09')),
-    []
-  );
-  const paddockGlassTex = useMemo(() => createPaddockGlassTexture(), []);
-  const pitWallScreenTex = useMemo(() => createPitWallTimingTexture(), []);
-
-  useEffect(() => {
-    return () => {
-      speed80Tex.dispose();
-      exitGoTex.dispose();
-      boxFloorTex.dispose();
-      bayTextures.forEach((tex) => tex.dispose());
-      paddockGlassTex.dispose();
-      pitWallScreenTex.dispose();
-    };
-  }, [
-    speed80Tex,
-    exitGoTex,
-    boxFloorTex,
-    bayTextures,
-    paddockGlassTex,
-    pitWallScreenTex,
-  ]);
-
-  const anchors = useMemo(() => {
-    const up = new THREE.Vector3(0, 1, 0);
-    const sample = (t: number) => {
-      const pos = pitCurve.getPointAt(t);
-      const tan = pitCurve.getTangentAt(t);
-      const right = new THREE.Vector3().crossVectors(tan, up).normalize();
-      const yaw = Math.atan2(-tan.x, -tan.z);
-      return { pos, tan, right, yaw };
-    };
-    return {
-      entry: sample(0.22),
-      portal: sample(0.14),
-      mid: sample(PIT_BOX_T),
-      exit: sample(0.79),
-    };
-  }, [pitCurve]);
-
-  const lampColor = isActiveStop ? '#10b981' : '#dc2626';
-  const bayOffsets = [-16.2, -10.8, -5.4, 0, 5.4, 10.8, 16.2];
-  const standOffsets = [-12.0, -6.0, 0.0, 6.0, 12.0];
-
-  return (
-    <group>
-      {/* SLEEK PIT ENTRY PORTAL ARCH RING */}
-      <group
-        position={[anchors.portal.pos.x, anchors.portal.pos.y, anchors.portal.pos.z]}
-        rotation={[0, anchors.portal.yaw, 0]}
-      >
-        <mesh position={[0, 2.35, 0]} rotation={[0, 0, 0]}>
-          <torusGeometry args={[3.3, 0.085, 10, 36, Math.PI]} />
-          <meshStandardMaterial
-            color="#dc2626"
-            emissive="#ef4444"
-            emissiveIntensity={isActiveStop ? 2.4 : isNight ? 1.5 : 0.85}
-            metalness={0.5}
-            roughness={0.25}
-          />
-        </mesh>
-        {[-3.3, 3.3].map((px, pi) => (
-          <mesh key={pi} position={[px, 1.18, 0]} castShadow>
-            <cylinderGeometry args={[0.08, 0.1, 2.36, 8]} />
-            <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.25} />
-          </mesh>
-        ))}
-      </group>
-
-      {/* SLEEK PIT ENTRY 80 KM/H SPEED LIMIT SIGNPOST (pole terminates below sign backing) */}
-      <group
-        position={[anchors.entry.pos.x, anchors.entry.pos.y, anchors.entry.pos.z]}
-        rotation={[0, anchors.entry.yaw, 0]}
-      >
-        <mesh position={[-3.35, 1.13, 0]} castShadow>
-          <cylinderGeometry args={[0.065, 0.085, 2.26, 8]} />
-          <meshStandardMaterial color="#facc15" metalness={0.5} roughness={0.4} />
-        </mesh>
-        <mesh position={[-3.35, 2.88, 0]} castShadow>
-          <boxGeometry args={[1.28, 1.28, 0.08]} />
-          <meshStandardMaterial color="#0f172a" metalness={0.6} roughness={0.35} />
-        </mesh>
-        <mesh position={[-3.35, 2.88, 0.045]}>
-          <planeGeometry args={[1.22, 1.22]} />
-          <meshBasicMaterial map={speed80Tex} />
-        </mesh>
-        <mesh position={[-3.35, 2.88, -0.045]} rotation={[0, Math.PI, 0]}>
-          <planeGeometry args={[1.22, 1.22]} />
-          <meshBasicMaterial map={speed80Tex} />
-        </mesh>
-      </group>
-
-      {/* SLEEK PIT EXIT SIGNPOST (pole terminates below sign backing) */}
-      <group
-        position={[anchors.exit.pos.x, anchors.exit.pos.y, anchors.exit.pos.z]}
-        rotation={[0, anchors.exit.yaw, 0]}
-      >
-        <mesh position={[-3.35, 1.13, 0]} castShadow>
-          <cylinderGeometry args={[0.065, 0.085, 2.26, 8]} />
-          <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.3} />
-        </mesh>
-        <mesh position={[-3.35, 2.88, 0]} castShadow>
-          <boxGeometry args={[1.24, 1.24, 0.08]} />
-          <meshStandardMaterial color="#0f172a" metalness={0.6} roughness={0.35} />
-        </mesh>
-        <mesh position={[-3.35, 2.88, 0.045]}>
-          <planeGeometry args={[1.18, 1.18]} />
-          <meshBasicMaterial map={exitGoTex} />
-        </mesh>
-        <mesh position={[-3.35, 2.88, -0.045]} rotation={[0, Math.PI, 0]}>
-          <planeGeometry args={[1.18, 1.18]} />
-          <meshBasicMaterial map={exitGoTex} />
-        </mesh>
-      </group>
-
-      {/* 38M 7-BAY FORMULA 1 PIT COMPLEX + CONTINUOUS PIT WALL STANDS (centered on tPit = 0.50) */}
-      <group
-        position={[anchors.mid.pos.x, anchors.mid.pos.y, anchors.mid.pos.z]}
-        rotation={[0, anchors.mid.yaw, 0]}
-      >
-        {/* Continuous Pit Lane Orange Apron Edge Strip (cleanly flanking white garage apron at x = +2.35) */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[2.18, 0.056, 0]}>
-          <planeGeometry args={[0.32, 39.2]} />
-          <meshBasicMaterial color="#ea580c" />
-        </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.064, 0]}>
-          <planeGeometry args={[3.15, 6.8]} />
-          <meshBasicMaterial
-            map={boxFloorTex}
-            transparent
-            polygonOffset
-            polygonOffsetFactor={-4}
-            depthWrite={false}
-          />
-        </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.068, 0]}>
-          <ringGeometry args={[2.1, 2.38, 40]} />
-          <meshBasicMaterial
-            color={isActiveStop ? '#10b981' : '#ef4444'}
-            transparent
-            opacity={isActiveStop ? 0.92 : 0.65}
-            polygonOffset
-            polygonOffsetFactor={-4}
-            depthWrite={false}
-          />
-        </mesh>
-
-        {/* Continuous Left Concrete FIA Pit Wall + Debris Catch Fence + 5 Team Command Pods + Entry/Exit Attenuators */}
-        <group position={[-3.8, 0, 0]}>
-          <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.55, 0.9, 39.2]} />
-            <meshStandardMaterial color="#d1d5db" roughness={0.65} metalness={0.15} />
-          </mesh>
-          {/* Tapered Yellow/Black FIA Safety Attenuator Nose Cones at Pit Entry & Exit */}
-          {[19.95, -19.95].map((nz) => (
-            <group key={nz} position={[0, 0.45, nz]}>
-              <mesh castShadow>
-                <boxGeometry args={[0.56, 0.88, 0.72]} />
-                <meshStandardMaterial color="#eab308" roughness={0.45} />
-              </mesh>
-              <mesh position={[0, 0.16, nz > 0 ? 0.18 : -0.18]}>
-                <boxGeometry args={[0.58, 0.18, 0.36]} />
-                <meshStandardMaterial color="#0f172a" roughness={0.5} />
-              </mesh>
-            </group>
-          ))}
-          {/* Semi-transparent Mesh Catch Fence Panel Above Concrete Wall */}
-          <mesh position={[0, 1.85, 0]} rotation={[0, Math.PI / 2, 0]}>
-            <planeGeometry args={[39.2, 2.0]} />
-            <meshBasicMaterial
-              color="#94a3b8"
-              transparent
-              opacity={0.18}
-              side={THREE.DoubleSide}
-              depthWrite={false}
-            />
-          </mesh>
-          {/* Vertical Steel Fence Uprights Along Pit Wall */}
-          {Array.from({ length: 11 }, (_, fi) => -19 + fi * 3.8).map((fz) => (
-            <mesh key={fz} position={[0, 1.8, fz]}>
-              <cylinderGeometry args={[0.04, 0.04, 2.2, 6]} />
-              <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.28} />
-            </mesh>
-          ))}
-          {/* 5 Individual Team Pit Wall Timing Command Boxes Along the Pit Wall */}
-          {standOffsets.map((sz, si) => (
-            <group key={sz} position={[0.45, 0.92, sz]}>
-              <mesh castShadow>
-                <boxGeometry args={[1.05, 1.05, 3.3]} />
-                <meshStandardMaterial
-                  color={si === 2 ? '#1e293b' : '#334155'}
-                  metalness={0.55}
-                  roughness={0.35}
-                />
-              </mesh>
-              <mesh position={[0, 1.08, 0]} castShadow>
-                <boxGeometry args={[1.35, 0.1, 3.5]} />
-                <meshStandardMaterial color="#0f172a" metalness={0.75} roughness={0.3} />
-              </mesh>
-              <mesh position={[0.54, 0.25, 0]} rotation={[0, Math.PI / 2, 0]}>
-                <planeGeometry args={[2.8, 0.65]} />
-                <meshBasicMaterial map={pitWallScreenTex} />
-              </mesh>
-            </group>
-          ))}
-        </group>
-
-        {/* Continuous Concrete Pit Garage Apron (starts cleanly at x = +2.35m, outside the pit box road!) */}
-        <group position={[5.7, 0, 0]}>
-          <mesh position={[-0.15, 0.046, 0]} receiveShadow>
-            <boxGeometry args={[6.4, 0.06, 39.2]} />
-            <meshStandardMaterial color="#cbd5e1" roughness={0.78} metalness={0.1} />
-          </mesh>
-
-          {/* Back Continuous Garage Structural Spine (38.8m long) */}
-          <mesh position={[2.6, 2.25, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.45, 4.5, 38.8]} />
-            <meshStandardMaterial color="#94a3b8" roughness={0.55} metalness={0.3} />
-          </mesh>
-
-          {/* 7 Sequentially Numbered Architectural Concrete Garage Modules (GARAGE 09 dead-center at z=0) */}
-          {bayOffsets.map((bz, bi) => {
-            const isHeroBay = bi === 3;
-            return (
-              <group key={bz} position={[0, 0, bz]}>
-                <mesh position={[1.7, 2.15, 0]} rotation={[0, -Math.PI / 2, 0]}>
-                  <planeGeometry args={[4.9, 4.1]} />
-                  <meshBasicMaterial map={bayTextures[bi]} />
-                </mesh>
-                <mesh position={[-2.1, 2.25, -2.5]} castShadow>
-                  <boxGeometry args={[0.85, 4.5, 0.42]} />
-                  <meshStandardMaterial color="#d1d5db" roughness={0.52} metalness={0.22} />
-                </mesh>
-                <mesh position={[-2.1, 2.25, 2.5]} castShadow>
-                  <boxGeometry args={[0.85, 4.5, 0.42]} />
-                  <meshStandardMaterial color="#d1d5db" roughness={0.52} metalness={0.22} />
-                </mesh>
-                <mesh position={[-0.4, 4.22, 0]}>
-                  <boxGeometry args={[2.8, 0.06, 4.2]} />
-                  <meshStandardMaterial
-                    color="#ffffff"
-                    emissive={isHeroBay ? '#fef3c7' : '#e0f2fe'}
-                    emissiveIntensity={isNight ? 2.2 : 0.65}
-                  />
-                </mesh>
-              </group>
-            );
-          })}
-
-          {/* Continuous Crisp Concrete Upper Paddock Floor Roof Deck + Red Racing Lip */}
-          <mesh position={[0.1, 4.62, 0]} castShadow>
-            <boxGeometry args={[5.9, 0.34, 39.2]} />
-            <meshStandardMaterial color="#cbd5e1" roughness={0.5} metalness={0.25} />
-          </mesh>
-          <mesh position={[-2.86, 4.62, 0]}>
-            <boxGeometry args={[0.14, 0.38, 39.22]} />
-            <meshStandardMaterial
-              color="#dc2626"
-              emissive="#dc2626"
-              emissiveIntensity={isNight ? 1.4 : 0.3}
-            />
-          </mesh>
-
-          {/* Upper Level Panoramic Glass Paddock & Telemetry Suite */}
-          <mesh position={[0.45, 5.95, 0]} castShadow>
-            <boxGeometry args={[4.8, 2.3, 32.0]} />
-            <meshStandardMaterial color="#1e293b" metalness={0.45} roughness={0.25} />
-          </mesh>
-          <mesh position={[-1.98, 5.95, 0]} rotation={[0, -Math.PI / 2, 0]}>
-            <planeGeometry args={[31.8, 2.26]} />
-            <meshBasicMaterial map={paddockGlassTex} />
-          </mesh>
-          <mesh position={[0.25, 7.22, 0]} castShadow>
-            <boxGeometry args={[5.4, 0.24, 32.6]} />
-            <meshStandardMaterial color="#e2e8f0" roughness={0.4} metalness={0.45} />
-          </mesh>
-
-          {/* Cantilevered Wheel-Gun Boom Truss + Attached 5-Lamp FIA Pit-Release Bar (zero floating poles) */}
-          <group position={[-5.7, 0, 0]}>
-            {[-1.85, 1.85].map((bz) => (
-              <group key={bz} position={[0, 0, bz]}>
-                {/* Horizontal cantilever boom extending cleanly from garage roof fascia (x=+2.85) over pit box (x=-0.75) */}
-                <mesh position={[1.05, 4.38, 0]} castShadow>
-                  <boxGeometry args={[3.6, 0.16, 0.18]} />
-                  <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.2} />
-                </mesh>
-                {/* Angled steel tension stay connecting boom into garage roof column */}
-                <mesh position={[2.35, 4.82, 0]} rotation={[0, 0, 0.45]} castShadow>
-                  <cylinderGeometry args={[0.045, 0.045, 1.4, 8]} />
-                  <meshStandardMaterial color="#475569" metalness={0.85} roughness={0.25} />
-                </mesh>
-                {/* Overhead wheel-gun pneumatic drop reel attached flush under cantilever boom */}
-                <mesh position={[0.95, 4.02, 0]}>
-                  <cylinderGeometry args={[0.05, 0.05, 0.56, 8]} />
-                  <meshStandardMaterial color="#0f172a" roughness={0.5} />
-                </mesh>
-              </group>
-            ))}
-            {/* Twin vertical signal-bar mounting brackets hanging directly from the forward boom (z=-1.85) */}
-            {[-0.65, 0.65].map((sx) => (
-              <mesh key={sx} position={[sx, 4.0, -1.85]}>
-                <cylinderGeometry args={[0.04, 0.04, 0.68, 8]} />
-                <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
-              </mesh>
-            ))}
-            <mesh position={[0, 3.65, -1.85]} castShadow>
-              <boxGeometry args={[2.1, 0.44, 0.22]} />
-              <meshStandardMaterial color="#090d16" metalness={0.75} roughness={0.3} />
-            </mesh>
-            {[-0.72, -0.36, 0, 0.36, 0.72].map((lx) => (
-              <mesh key={lx} position={[lx, 3.65, -1.72]}>
-                <sphereGeometry args={[0.11, 12, 12]} />
-                <meshStandardMaterial
-                  color={lampColor}
-                  emissive={lampColor}
-                  emissiveIntensity={isNight ? 3.5 : 1.5}
-                />
-              </mesh>
-            ))}
-          </group>
-
-          {/* Pirelli Tire Compound Racks Flanking Hero Pit Box on Garage Apron */}
-          {[-4.3, 4.3].map((tz, ti) => (
-            <group key={tz} position={[-2.95, 0.08, tz]}>
-              {[0, 0.38, 0.76].map((ty, layerIdx) => (
-                <group key={layerIdx} position={[0, ty + 0.18, 0]}>
-                  <mesh castShadow>
-                    <cylinderGeometry args={[0.38, 0.38, 0.34, 20]} />
-                    <meshStandardMaterial color="#18181b" roughness={0.82} />
-                  </mesh>
-                  <mesh position={[0, 0.175, 0]} rotation={[Math.PI / 2, 0, 0]}>
-                    <torusGeometry args={[0.27, 0.035, 8, 20]} />
-                    <meshStandardMaterial color={ti === 0 ? '#dc2626' : '#eab308'} />
-                  </mesh>
-                </group>
-              ))}
-            </group>
-          ))}
-        </group>
-
-        {isNight && (
-          <pointLight position={[1.2, 4.2, 0]} color="#f8fafc" intensity={42} distance={40} decay={1.5} />
-        )}
-      </group>
-    </group>
-  );
-};
 
 const TV_STATION_COPY: Record<
   StationId,
@@ -1086,15 +492,6 @@ const TV_STATION_COPY: Record<
       'arthpk09@gmail.com Direct Dispatch',
       'GitHub & LinkedIn Connected',
       'Send Form for P1 Lap Celebration',
-    ],
-  },
-  pitstop: {
-    headline: 'Classic Website Pit Stop',
-    subhead: 'Box Box! Switch cleanly into the classic Neo-Brutalist portfolio, then exit back to track.',
-    highlights: [
-      'Full Classic Bento & Section View',
-      'Interactive Biosignal DSP & CAD Hero',
-      'Exit Launches F1 Car From Pit Box',
     ],
   },
 };
@@ -1189,28 +586,23 @@ const StationTVBillboard: React.FC<{
 
 export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
   curve,
-  pitCurve: pitCurveProp,
   isNight,
   wetRoad = false,
   activeStationId,
   loadSceneryProps = true,
 }) => {
   const profile = useMemo(() => getDeviceProfile(), []);
-  const pitCurve = useMemo(
-    () => pitCurveProp ?? createPitLaneCurve(curve),
-    [pitCurveProp, curve]
-  );
   const roadBundle = useMemo(
     () =>
-      buildJourneyRoadGeometries(curve, pitCurve, {
+      buildJourneyRoadGeometries(curve, {
         roadSegments: profile.roadSegments,
         terrainGridSegs: profile.terrainGridSegs,
       }),
-    [curve, pitCurve, profile.roadSegments, profile.terrainGridSegs]
+    [curve, profile.roadSegments, profile.terrainGridSegs]
   );
   const sampleTerrain = useMemo(
-    () => buildTerrainSampler(curve, pitCurve),
-    [curve, pitCurve]
+    () => buildTerrainSampler(curve),
+    [curve]
   );
   // Built ONCE so toggling Day <-> Night swaps ZERO textures or meshes (0ms toggle!)
   const highwayMaps = useMemo(
@@ -1299,14 +691,11 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
       right.crossVectors(tan, up).normalize();
       const yaw = Math.atan2(-tan.x, -tan.z);
 
-      const inPitForkGap = u >= PIT_ENTRY_U - 0.01 && u <= PIT_EXIT_U + 0.01;
-      if (!inPitForkGap) {
-        barrierPosts.push({ x: pt.x + right.x * 4.35, y: pt.y, z: pt.z + right.z * 4.35, yaw });
-      }
+      barrierPosts.push({ x: pt.x + right.x * 4.35, y: pt.y, z: pt.z + right.z * 4.35, yaw });
       barrierPosts.push({ x: pt.x - right.x * 4.35, y: pt.y, z: pt.z - right.z * 4.35, yaw });
 
       if (i % 2 === 0) {
-        const side = inPitForkGap ? -1 : i % 4 === 0 ? 1 : -1;
+        const side = i % 4 === 0 ? 1 : -1;
         const lx = pt.x + right.x * side * 4.85;
         const lz = pt.z + right.z * side * 4.85;
         if (!isNearStation(lx, lz, 8.5)) {
@@ -1322,7 +711,7 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
       }
 
       const dist = 14.5 + (i % 5) * 4.5;
-      const sideSign = inPitForkGap ? -1 : i % 2 === 0 ? 1 : -1;
+      const sideSign = i % 2 === 0 ? 1 : -1;
       const tx = pt.x + right.x * sideSign * dist;
       const tz = pt.z + right.z * sideSign * dist;
       const tInfo = sampleTerrain(tx, tz);
@@ -1339,11 +728,10 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
       }
     }
 
-    // Authentic F1 Braking Countdown Boards (150m / 100m / 50m) upstream of major braking zones (kept clear of pit fork)
+    // Authentic F1 Braking Countdown Boards (150m / 100m / 50m) upstream of major braking zones
     [0.065, 0.305, 0.485, 0.645].forEach((zoneStartU) => {
       [0, 1, 2].forEach((stepIdx) => {
         const bu = (zoneStartU + stepIdx * 0.02) % 1;
-        if (bu >= PIT_ENTRY_U - 0.015 && bu <= PIT_EXIT_U + 0.015) return;
         curve.getPointAt(bu, pt);
         curve.getTangentAt(bu, tan);
         right.crossVectors(tan, up).normalize();
@@ -1374,15 +762,6 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
     });
   }, [curve]);
 
-  const pitTvTransform = useMemo(() => {
-    const pitPos = pitCurve.getPointAt(PIT_BOX_T);
-    const pitTan = pitCurve.getTangentAt(PIT_BOX_T);
-    const pitYaw = Math.atan2(-pitTan.x, -pitTan.z);
-    const pitRight = new THREE.Vector3().crossVectors(pitTan, new THREE.Vector3(0, 1, 0)).normalize();
-    const pitTvPos = pitPos.clone().addScaledVector(pitRight, -6.0).addScaledVector(pitTan, 4.4);
-    return { pitTvPos, terrainY: pitPos.y, pitYaw };
-  }, [pitCurve]);
-
   const barriersInstancedRef = useRef<THREE.InstancedMesh>(null);
   useEffect(() => {
     const mesh = barriersInstancedRef.current;
@@ -1405,9 +784,6 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
       roadBundle.kerbRightGeo.dispose();
       roadBundle.barrierLeftGeo.dispose();
       roadBundle.barrierRightGeo.dispose();
-      roadBundle.pitAsphaltGeo.dispose();
-      roadBundle.pitBlendLineGeo.dispose();
-      roadBundle.pitWallGeo.dispose();
       roadBundle.terrainGeo.dispose();
     };
   }, [roadBundle]);
@@ -1477,33 +853,6 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
       <mesh geometry={roadBundle.barrierRightGeo} castShadow receiveShadow>
         <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.28} />
       </mesh>
-      <mesh geometry={roadBundle.pitAsphaltGeo} receiveShadow>
-        <meshStandardMaterial
-          map={highwayMaps.map}
-          bumpMap={highwayMaps.bumpMap}
-          bumpScale={0.03}
-          roughness={wetRoad ? 0.14 : isNight ? 0.25 : 0.46}
-          metalness={wetRoad ? 0.42 : isNight ? 0.22 : 0.08}
-          envMapIntensity={wetRoad ? (isNight ? 0.65 : 1.05) : isNight ? 0.32 : 0.9}
-        />
-      </mesh>
-      <mesh geometry={roadBundle.pitBlendLineGeo}>
-        <meshBasicMaterial color="#facc15" />
-      </mesh>
-      <PitLaneComplex3D
-        pitCurve={pitCurve}
-        isNight={isNight}
-        isActiveStop={activeStationId === 'pitstop'}
-      />
-      <StationTVBillboard
-        spec={PIT_STOP_SPEC}
-        position={pitTvTransform.pitTvPos}
-        terrainY={pitTvTransform.terrainY}
-        rotationY={pitTvTransform.pitYaw}
-        isNight={isNight}
-        isActiveStop={activeStationId === 'pitstop'}
-        extraHeight={1.45}
-      />
       <instancedMesh
         ref={barriersInstancedRef}
         args={[undefined, undefined, circuitScenery.barrierPosts.length]}

@@ -6,8 +6,7 @@ export type StationId =
   | 'education'
   | 'experience'
   | 'projects'
-  | 'contact'
-  | 'pitstop';
+  | 'contact';
 
 export interface StationSpec {
   id: StationId;
@@ -89,27 +88,8 @@ export const STATIONS: StationSpec[] = [
 ];
 
 /**
- * Right-side C-shaped Pit Lane branching cleanly off the main straight before Contact,
- * running dead parallel through the Pit Stop Complex, and rejoining cleanly before Contact.
- */
-export const PIT_ENTRY_U = 0.865;
-export const PIT_EXIT_U = 0.955;
-export const PIT_BOX_T = 0.50;
-
-export const PIT_STOP_SPEC: StationSpec = {
-  id: 'pitstop',
-  code: 'PIT',
-  title: 'Classic Website Pit Stop',
-  subtitle: 'Box Box · Pit Lane Side Road for Traditional Editorial Portfolio',
-  shortLabel: 'Pit Stop',
-  u: 0.91,
-  accentHex: '#dc2626',
-  shoulderSide: 6.4,
-};
-
-/**
  * Fast, rhythmic ~768m Suzuka/Silverstone-inspired F1 zigzag circuit:
- * compact flowing S-bends & technical zigzags feeding a straight Pit/Start complex along x = 0.
+ * compact flowing S-bends & technical zigzags feeding the Start/Finish straight along x = 0.
  */
 export const JOURNEY_CONTROL_POINTS: [number, number, number][] = [
   [0, 0.0, -72],
@@ -132,37 +112,6 @@ export const JOURNEY_CONTROL_POINTS: [number, number, number][] = [
 export function createJourneyCurve(): THREE.CatmullRomCurve3 {
   const pts = JOURNEY_CONTROL_POINTS.map(([x, y, z]) => new THREE.Vector3(x, y, z));
   return new THREE.CatmullRomCurve3(pts, true, 'centripetal', 0.5);
-}
-
-/**
- * Builds the real Formula 1 right-side Pit Lane chord (~104m) tangent-locked at
- * PIT_ENTRY_U (0.800) and PIT_EXIT_U (0.902) to < 0.02 deg, running dead-straight
- * (+12.8m parallel alongside Main Road) past the long multi-garage Pit Complex.
- */
-export function createPitLaneCurve(mainCurve: THREE.CatmullRomCurve3): THREE.CatmullRomCurve3 {
-  const up = new THREE.Vector3(0, 1, 0);
-  const pIn = mainCurve.getPointAt(PIT_ENTRY_U);
-  const tIn = mainCurve.getTangentAt(PIT_ENTRY_U);
-  const pOut = mainCurve.getPointAt(PIT_EXIT_U);
-  const tOut = mainCurve.getTangentAt(PIT_EXIT_U);
-
-  const chordDir = pOut.clone().sub(pIn).normalize();
-  const rightStraight = new THREE.Vector3().crossVectors(chordDir, up).normalize();
-  const pitOffset = 12.8;
-
-  const pitPts = [
-    pIn.clone(),
-    pIn.clone().addScaledVector(tIn, 6.5),
-    pIn.clone().lerp(pOut, 0.22).addScaledVector(rightStraight, pitOffset),
-    pIn.clone().lerp(pOut, 0.36).addScaledVector(rightStraight, pitOffset),
-    pIn.clone().lerp(pOut, 0.50).addScaledVector(rightStraight, pitOffset),
-    pIn.clone().lerp(pOut, 0.64).addScaledVector(rightStraight, pitOffset),
-    pIn.clone().lerp(pOut, 0.78).addScaledVector(rightStraight, pitOffset),
-    pOut.clone().addScaledVector(tOut, -6.5),
-    pOut.clone(),
-  ];
-
-  return new THREE.CatmullRomCurve3(pitPts, false, 'centripetal', 0.5);
 }
 
 /**
@@ -206,12 +155,12 @@ export function buildRacingLineSampler(curve: THREE.CatmullRomCurve3) {
     rawOffset[i] = Math.max(-1.45, Math.min(1.45, signedTrim * 22.0));
   }
 
-  const centerAnchors = [...STATIONS.map((s) => s.u), PIT_ENTRY_U, PIT_EXIT_U];
+  const centerAnchors = STATIONS.map((s) => s.u);
   const offsets = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     let base = avgWindow(rawOffset, i, 8);
     const u = i / N;
-    // Center onto station plate and Pit Entry / Exit junctions (|du| < 0.025)
+    // Center onto station dock plates (|du| < 0.025)
     for (let s = 0; s < centerAnchors.length; s++) {
       let d = u - centerAnchors[s];
       if (d > 0.5) d -= 1;
@@ -252,34 +201,13 @@ export interface RoadSample {
  * hugs smoothly beneath nearby track shoulders (-0.16m, zero self-intersection on curves!)
  * and rises cleanly into natural coastal hills and horizon ridges farther away.
  */
-export function buildTerrainSampler(
-  curve: THREE.CatmullRomCurve3,
-  pitCurve?: THREE.CatmullRomCurve3
-) {
+export function buildTerrainSampler(curve: THREE.CatmullRomCurve3) {
   const sampleCount = 440;
   const pts: { x: number; y: number; z: number }[] = [];
   const tmp = new THREE.Vector3();
-  const up = new THREE.Vector3(0, 1, 0);
-  const right = new THREE.Vector3();
   for (let i = 0; i < sampleCount; i++) {
     curve.getPointAt(i / sampleCount, tmp);
     pts.push({ x: tmp.x, y: tmp.y, z: tmp.z });
-  }
-  // Flatten terrain bed smoothly across the C-shaped Pit Lane & Pit Garage Pad
-  if (pitCurve) {
-    const pitSamples = 64;
-    const tan = new THREE.Vector3();
-    for (let i = 0; i <= pitSamples; i++) {
-      const t = i / pitSamples;
-      pitCurve.getPointAt(t, tmp);
-      pitCurve.getTangentAt(t, tan);
-      right.crossVectors(tan, up).normalize();
-      pts.push({ x: tmp.x, y: tmp.y, z: tmp.z });
-      // Wide flat apron behind pit lane garages in mid section
-      if (t >= 0.26 && t <= 0.74) {
-        pts.push({ x: tmp.x + right.x * 7.5, y: tmp.y, z: tmp.z + right.z * 7.5 });
-      }
-    }
   }
 
   // Uniform 2D spatial hash grid (O(1) local lookup) covering compact 768m circuit
@@ -370,20 +298,15 @@ export interface RoadMeshBundle {
   kerbRightGeo: THREE.BufferGeometry;
   barrierLeftGeo: THREE.TubeGeometry;
   barrierRightGeo: THREE.TubeGeometry;
-  pitAsphaltGeo: THREE.BufferGeometry;
-  pitBlendLineGeo: THREE.BufferGeometry;
-  pitWallGeo: THREE.BufferGeometry;
   terrainGeo: THREE.BufferGeometry;
 }
 
 /**
  * Generates closed-loop F1 tarmac, FIA kerbs, compact safe shoulders,
- * open-fork right guardrail rails leaving clean openings for the C-shaped Pit Lane,
- * dedicated Pit Lane asphalt + FIA Pit Wall, and unified 720m terrain mesh.
+ * continuous left and right guardrails, and unified 760m terrain mesh.
  */
 export function buildJourneyRoadGeometries(
   curve: THREE.CatmullRomCurve3,
-  pitCurve?: THREE.CatmullRomCurve3,
   options?: { roadSegments?: number; terrainGridSegs?: number }
 ): RoadMeshBundle {
   const segments = options?.roadSegments ?? 780;
@@ -470,6 +393,9 @@ export function buildJourneyRoadGeometries(
       barrierLeftPts.push(
         new THREE.Vector3(pt.x - right.x * 4.35, pt.y + 0.56, pt.z - right.z * 4.35)
       );
+      barrierRightPts.push(
+        new THREE.Vector3(pt.x + right.x * 4.35, pt.y + 0.56, pt.z + right.z * 4.35)
+      );
     }
 
     if (i < segments) {
@@ -482,21 +408,6 @@ export function buildJourneyRoadGeometries(
       kerbRightIdx.push(a0, a1, a2, a1, a3, a2);
       shoulderIdx.push(a0, a1, a2, a1, a3, a2);
     }
-  }
-
-  // Open main-track right guardrail leaving clean Pit Entry & Pit Exit openings (u in [0.785, 0.902])
-  const gapStart = PIT_ENTRY_U - 0.004;
-  const gapEnd = PIT_EXIT_U + 0.004;
-  const arcLen = 1 - (gapEnd - gapStart);
-  const rightRailSteps = 220;
-  for (let k = 0; k <= rightRailSteps; k++) {
-    const u = (gapEnd + (k / rightRailSteps) * arcLen) % 1;
-    curve.getPointAt(u, pt);
-    curve.getTangentAt(u, tan);
-    right.crossVectors(tan, up).normalize();
-    barrierRightPts.push(
-      new THREE.Vector3(pt.x + right.x * 4.35, pt.y + 0.56, pt.z + right.z * 4.35)
-    );
   }
 
   const asphaltGeo = new THREE.BufferGeometry();
@@ -522,90 +433,17 @@ export function buildJourneyRoadGeometries(
   shoulderGeo.setIndex(shoulderIdx);
   shoulderGeo.computeVertexNormals();
 
-  // Closed left guardrail, open right guardrail (clean fork gaps for Pit Entry & Pit Exit)
+  // Continuous closed left and right guardrails around the circuit loop
   const barrierLeftCurve = new THREE.CatmullRomCurve3(barrierLeftPts, true);
-  const barrierRightCurve = new THREE.CatmullRomCurve3(barrierRightPts, false);
+  const barrierRightCurve = new THREE.CatmullRomCurve3(barrierRightPts, true);
   const barrierLeftGeo = new THREE.TubeGeometry(barrierLeftCurve, 380, 0.085, 8, true);
-  const barrierRightGeo = new THREE.TubeGeometry(barrierRightCurve, 340, 0.085, 8, false);
+  const barrierRightGeo = new THREE.TubeGeometry(barrierRightCurve, 380, 0.085, 8, true);
 
-  // Build C-shaped side Pit Lane asphalt, yellow blend stripe, and separating FIA Pit Wall
-  const activePitCurve = pitCurve ?? createPitLaneCurve(curve);
-  const pitSegs = 96;
-  const pitPos: number[] = [];
-  const pitUv: number[] = [];
-  const pitIdx: number[] = [];
-  const pitLinePos: number[] = [];
-  const pitLineIdx: number[] = [];
-  const pitWallPts: THREE.Vector3[] = [];
-
-  for (let i = 0; i <= pitSegs; i++) {
-    const t = i / pitSegs;
-    activePitCurve.getPointAt(t, pt);
-    activePitCurve.getTangentAt(t, tan);
-    right.crossVectors(tan, up).normalize();
-
-    // Continuous sleek F1 Pit Lane width along dead-straight pit apron (fast lane + working bay)
-    const isApron = t >= 0.20 && t <= 0.80;
-    const apronBell = isApron ? Math.sin(((t - 0.20) / 0.60) * Math.PI) : 0;
-    const halfWLeft = 2.65 + apronBell * 0.45;
-    const halfWRight = 2.65 + apronBell * 1.15;
-    const yPit = pt.y + 0.048;
-
-    pitPos.push(
-      pt.x - right.x * halfWLeft,
-      yPit,
-      pt.z - right.z * halfWLeft,
-      pt.x + right.x * halfWRight,
-      yPit,
-      pt.z + right.z * halfWRight
-    );
-    pitUv.push(0, t * 24, 1, t * 24);
-
-    // Crisp white/yellow Pit Lane fast-lane boundary line along left edge of working bay
-    const lineOff = -1.65;
-    const lineX = pt.x + right.x * lineOff;
-    const lineZ = pt.z + right.z * lineOff;
-    pitLinePos.push(
-      lineX - right.x * 0.09,
-      yPit + 0.012,
-      lineZ - right.z * 0.09,
-      lineX + right.x * 0.09,
-      yPit + 0.012,
-      lineZ + right.z * 0.09
-    );
-
-    if (t >= 0.20 && t <= 0.80) {
-      pitWallPts.push(
-        new THREE.Vector3(pt.x - right.x * 3.8, pt.y + 0.56, pt.z - right.z * 3.8)
-      );
-    }
-
-    if (i < pitSegs) {
-      const b0 = i * 2;
-      pitIdx.push(b0, b0 + 1, b0 + 2, b0 + 1, b0 + 3, b0 + 2);
-      pitLineIdx.push(b0, b0 + 1, b0 + 2, b0 + 1, b0 + 3, b0 + 2);
-    }
-  }
-
-  const pitAsphaltGeo = new THREE.BufferGeometry();
-  pitAsphaltGeo.setAttribute('position', new THREE.Float32BufferAttribute(pitPos, 3));
-  pitAsphaltGeo.setAttribute('uv', new THREE.Float32BufferAttribute(pitUv, 2));
-  pitAsphaltGeo.setIndex(pitIdx);
-  pitAsphaltGeo.computeVertexNormals();
-
-  const pitBlendLineGeo = new THREE.BufferGeometry();
-  pitBlendLineGeo.setAttribute('position', new THREE.Float32BufferAttribute(pitLinePos, 3));
-  pitBlendLineGeo.setIndex(pitLineIdx);
-  pitBlendLineGeo.computeVertexNormals();
-
-  const pitWallCurve = new THREE.CatmullRomCurve3(pitWallPts, false);
-  const pitWallGeo = new THREE.TubeGeometry(pitWallCurve, 64, 0.22, 6, false);
-
-  // Unified 760m x 760m Heightfield Terrain Mesh centered over ~768m zigzag circuit + Pit Lane
+  // Unified 760m x 760m Heightfield Terrain Mesh centered over ~768m zigzag circuit
   const terrainGeo = new THREE.PlaneGeometry(760, 760, terrainSegs, terrainSegs);
   terrainGeo.rotateX(-Math.PI / 2);
   terrainGeo.translate(85, 0, -12);
-  const sampleHeight = buildTerrainSampler(curve, activePitCurve);
+  const sampleHeight = buildTerrainSampler(curve);
   const posAttr = terrainGeo.getAttribute('position') as THREE.BufferAttribute;
   const roadDistCache = new Float32Array(posAttr.count);
   for (let i = 0; i < posAttr.count; i++) {
@@ -666,9 +504,6 @@ export function buildJourneyRoadGeometries(
     kerbRightGeo,
     barrierLeftGeo,
     barrierRightGeo,
-    pitAsphaltGeo,
-    pitBlendLineGeo,
-    pitWallGeo,
     terrainGeo,
   };
 }

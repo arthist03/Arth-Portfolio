@@ -14,6 +14,7 @@ interface F1CarProps {
   wheelHolderRefs: React.MutableRefObject<(THREE.Group | null)[]>;
   isBraking: boolean;
   isNight: boolean;
+  isFastSpeed?: boolean;
   lightweightCar?: boolean;
 }
 
@@ -67,7 +68,7 @@ const FallbackF1Body: React.FC<{
       </mesh>
       {/* Front-Left Steerable Wheel */}
       <group ref={flKnuckleRef} position={[-0.78, 0.2, -1.55]}>
-        <group ref={bindHolder(0, 0, -0.34)}>
+        <group ref={bindHolder(0, 0, -0.34)} rotation={[0, Math.PI, 0]}>
           <group
             ref={(el) => {
               wheelSpinRefs.current[0] = el;
@@ -82,7 +83,7 @@ const FallbackF1Body: React.FC<{
       </group>
       {/* Front-Right Steerable Wheel */}
       <group ref={frKnuckleRef} position={[0.78, 0.2, -1.55]}>
-        <group ref={bindHolder(1, 0, 0.34)}>
+        <group ref={bindHolder(1, 0, 0.34)} rotation={[0, Math.PI, 0]}>
           <group
             ref={(el) => {
               wheelSpinRefs.current[1] = el;
@@ -97,7 +98,7 @@ const FallbackF1Body: React.FC<{
       </group>
       {/* Rear-Left Wheel */}
       <group position={[-0.82, 0.2, 1.35]}>
-        <group ref={bindHolder(2, 0, -0.34)}>
+        <group ref={bindHolder(2, 0, -0.34)} rotation={[0, Math.PI, 0]}>
           <group
             ref={(el) => {
               wheelSpinRefs.current[2] = el;
@@ -112,7 +113,7 @@ const FallbackF1Body: React.FC<{
       </group>
       {/* Rear-Right Wheel */}
       <group position={[0.82, 0.2, 1.35]}>
-        <group ref={bindHolder(3, 0, 0.34)}>
+        <group ref={bindHolder(3, 0, 0.34)} rotation={[0, Math.PI, 0]}>
           <group
             ref={(el) => {
               wheelSpinRefs.current[3] = el;
@@ -142,10 +143,11 @@ const FerrariF1GLBMesh: React.FC<{
   frKnuckleRef: React.RefObject<THREE.Group>;
   wheelSpinRefs: React.MutableRefObject<(THREE.Group | null)[]>;
   wheelHolderRefs: React.MutableRefObject<(THREE.Group | null)[]>;
-}> = ({ flKnuckleRef, frKnuckleRef, wheelSpinRefs, wheelHolderRefs }) => {
+  isFastSpeed?: boolean;
+}> = ({ flKnuckleRef, frKnuckleRef, wheelSpinRefs, wheelHolderRefs, isFastSpeed = false }) => {
   const { scene } = useGLTF('/models/ferrari-f1.glb', '/draco/');
 
-  const { preparedRoot, wheelPivots, wheelHolders, flKnuckle, frKnuckle } = useMemo(() => {
+  const { preparedRoot, wheelPivots, wheelHolders, flKnuckle, frKnuckle, rimBlurPairs } = useMemo(() => {
     const clone = scene.clone(true);
     clone.updateMatrixWorld(true);
 
@@ -155,12 +157,14 @@ const FerrariF1GLBMesh: React.FC<{
       key: 'RF' | 'LF' | 'RR' | 'LR';
       meshes: THREE.Mesh[];
       calipers: THREE.Mesh[];
+      sharpRims: THREE.Mesh[];
+      blurRims: THREE.Mesh[];
       treadMesh: THREE.Mesh | null;
     }[] = [
-      { key: 'LF', meshes: [], calipers: [], treadMesh: null },
-      { key: 'RF', meshes: [], calipers: [], treadMesh: null },
-      { key: 'LR', meshes: [], calipers: [], treadMesh: null },
-      { key: 'RR', meshes: [], calipers: [], treadMesh: null },
+      { key: 'LF', meshes: [], calipers: [], sharpRims: [], blurRims: [], treadMesh: null },
+      { key: 'RF', meshes: [], calipers: [], sharpRims: [], blurRims: [], treadMesh: null },
+      { key: 'LR', meshes: [], calipers: [], sharpRims: [], blurRims: [], treadMesh: null },
+      { key: 'RR', meshes: [], calipers: [], sharpRims: [], blurRims: [], treadMesh: null },
     ];
 
     clone.traverse((obj) => {
@@ -178,8 +182,19 @@ const FerrariF1GLBMesh: React.FC<{
       }
 
       const n = obj.name.toUpperCase();
-      // Prevent Z-fighting flicker between static RIM_* covers and duplicate RIM_BLUR_* overlays
+      // Keep radial RIM_BLUR_*_RIM_0 overlays for high-speed swap; hide duplicate non-rim blur meshes to prevent Z-fighting
       if (n.startsWith('RIM_BLUR_')) {
+        let bIdx = -1;
+        if (n.includes('_LF')) bIdx = 0;
+        else if (n.includes('_RF')) bIdx = 1;
+        else if (n.includes('_LR')) bIdx = 2;
+        else if (n.includes('_RR')) bIdx = 3;
+        if (bIdx >= 0 && n.endsWith('_RIM_0')) {
+          obj.visible = false;
+          cornerPrefixes[bIdx].meshes.push(obj);
+          cornerPrefixes[bIdx].blurRims.push(obj);
+          return;
+        }
         if (!n.includes('_LF') || n.endsWith('_RIM_0')) {
           obj.visible = false;
           return;
@@ -197,6 +212,9 @@ const FerrariF1GLBMesh: React.FC<{
         else if (n.includes('_RR')) idx = 3;
         if (idx >= 0) {
           cornerPrefixes[idx].meshes.push(obj);
+          if (n.startsWith('RIM_') && !n.startsWith('RIM_BLUR_') && n.endsWith('_RIM_0')) {
+            cornerPrefixes[idx].sharpRims.push(obj);
+          }
           if (n.startsWith('TYRE_') && n.includes('TREAD')) {
             cornerPrefixes[idx].treadMesh = obj;
           }
@@ -354,14 +372,30 @@ const FerrariF1GLBMesh: React.FC<{
       }
     });
 
+    const rimBlurPairs = cornerPrefixes
+      .filter((c) => c.sharpRims.length > 0 && c.blurRims.length > 0)
+      .map((c) => ({ sharpRims: c.sharpRims, blurRims: c.blurRims }));
+
     return {
       preparedRoot: clone,
       wheelPivots: pivots,
       wheelHolders: holders,
       flKnuckle: frontLeftKnuckle,
       frKnuckle: frontRightKnuckle,
+      rimBlurPairs,
     };
   }, [scene]);
+
+  useEffect(() => {
+    rimBlurPairs.forEach(({ sharpRims, blurRims }) => {
+      sharpRims.forEach((m) => {
+        m.visible = !isFastSpeed;
+      });
+      blurRims.forEach((m) => {
+        m.visible = Boolean(isFastSpeed);
+      });
+    });
+  }, [rimBlurPairs, isFastSpeed]);
 
   useEffect(() => {
     const refs = wheelSpinRefs.current;
@@ -414,6 +448,7 @@ export const F1Car: React.FC<F1CarProps> = React.memo(({
   wheelHolderRefs,
   isBraking,
   isNight,
+  isFastSpeed = false,
   lightweightCar = false,
 }) => {
   const beamLeftTarget = useMemo(() => new THREE.Object3D(), []);
@@ -461,6 +496,7 @@ export const F1Car: React.FC<F1CarProps> = React.memo(({
                 frKnuckleRef={frKnuckleRef}
                 wheelSpinRefs={wheelSpinRefs}
                 wheelHolderRefs={wheelHolderRefs}
+                isFastSpeed={isFastSpeed}
               />
             </Suspense>
           </GLBErrorBoundary>

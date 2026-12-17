@@ -12,7 +12,6 @@ import {
   Loader2,
   MapPin,
   Send,
-  Flag,
 } from 'lucide-react';
 import ArthPP from '/Icon/pp.jpg';
 import {
@@ -70,33 +69,49 @@ const EXPERIENCE_FULL = [
   {
     title: 'AI/ML Engineering Intern',
     company: 'Sudhir Srivastava Innovations Pvt. Ltd.',
-    period: 'March 2025 to July 2025',
+    period: 'March 2025 - July 2025',
     description:
-      'Researched and implemented computer vision and deep learning models for medical robotics tracking and real time surgical simulation environments.',
+      'Researched and implemented computer vision and deep learning models for medical robotics tracking and real-time surgical simulation environments.',
+    highlights: [
+      'Built PyTorch computer vision pipelines for surgical robotics tracking.',
+      'Integrated model inference into Unity and Vuforia surgical simulation workflows.',
+    ],
     technologies: ['Python', 'PyTorch', 'Unity', 'Vuforia'],
   },
   {
     title: 'Full Stack Web Developer',
     company: 'IEEE Bombay',
-    period: 'September 2023 to October 2023',
+    period: 'September 2023 - October 2023',
     description:
-      'Collaborated on front end architecture and module development for Developerstar.com with responsive UI components and functional verification.',
+      'Collaborated on front-end architecture and module development for Developerstar.com with responsive UI components and functional verification.',
+    highlights: [
+      'Delivered responsive Svelte and JavaScript components for Developerstar.com.',
+      'Verified cross-device layouts and functional flows before production handoff.',
+    ],
     technologies: ['Svelte', 'JavaScript', 'HTML5', 'CSS3'],
   },
   {
     title: 'Biomedical Engineering Intern',
     company: 'Wockhardt Hospitals Ltd, Rajkot',
-    period: 'June 2023 to July 2023',
+    period: 'June 2023 - July 2023',
     description:
       'Conducted scheduled preventive maintenance, electrical safety inspections, and calibration troubleshooting across critical care clinical systems.',
+    highlights: [
+      'Executed calibration checks and electrical safety tests on ICU instrumentation.',
+      'Supported frontline troubleshooting with hospital biomedical staff.',
+    ],
     technologies: ['Device Maintenance', 'Calibration', 'Clinical Support'],
   },
   {
     title: 'Biomedical Engineering Intern',
     company: 'Zydus Hospitals, Ahmedabad',
-    period: 'April 2022 to July 2022',
+    period: 'April 2022 - July 2022',
     description:
       'Assisted senior biomedical engineers with device performance verification, regulatory safety protocols, and operational upkeep of diagnostic instrumentation.',
+    highlights: [
+      'Performed diagnostic instrumentation verification and performance logging.',
+      'Maintained regulatory clinical safety compliance records across departments.',
+    ],
     technologies: ['Diagnostic Systems', 'Safety Standards', 'Device Testing'],
   },
 ];
@@ -109,8 +124,7 @@ interface StationContentViewProps {
   onSelectProject: (project: ProjectItem) => void;
   onContactVictory?: (senderName: string) => void;
   onContactFailure?: (senderName: string, reason: string) => void;
-  onEnterClassicSite?: () => void;
-  onOpenClassicDirect?: () => void;
+  onOpenClassicDirect?: (sectionId?: StationId) => void;
 }
 
 /**
@@ -124,7 +138,6 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
   onSelectProject,
   onContactVictory,
   onContactFailure,
-  onEnterClassicSite,
   onOpenClassicDirect,
 }) => {
   const [emailCopied, setEmailCopied] = useState(false);
@@ -294,30 +307,27 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
           </div>
         </div>
 
-        {(onOpenClassicDirect || onEnterClassicSite) && (
-          <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2">
-            {onOpenClassicDirect && (
-              <button
-                type="button"
-                onClick={onOpenClassicDirect}
-                className={`w-full py-2.5 px-3 rounded-xl text-[11px] font-semibold whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-transform duration-300 active:scale-[0.98] ${primaryBtn}`}
-              >
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                <span>Classic Website</span>
-              </button>
-            )}
-            {onEnterClassicSite && (
-              <button
-                type="button"
-                onClick={onEnterClassicSite}
-                className="w-full py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-transform duration-300 active:scale-[0.98]"
-              >
-                <Flag className="w-3.5 h-3.5 shrink-0" />
-                <span>Drive Pit Stop</span>
-              </button>
-            )}
-          </div>
-        )}
+        <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2">
+          <a
+            href="/resume.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full py-2.5 px-3 rounded-xl bg-amber-300 hover:bg-amber-400 text-slate-950 text-[11px] font-semibold whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-transform duration-300 active:scale-[0.98]"
+          >
+            <FileText className="w-3.5 h-3.5 shrink-0" />
+            <span>View Resume</span>
+          </a>
+          {onOpenClassicDirect && (
+            <button
+              type="button"
+              onClick={() => onOpenClassicDirect('about')}
+              className={`w-full py-2.5 px-3 rounded-xl text-[11px] font-semibold whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-transform duration-300 active:scale-[0.98] ${primaryBtn}`}
+            >
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              <span>Quick View (2D)</span>
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -454,6 +464,11 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
               <p className={`text-[11px] font-medium ${mutedText}`}>{exp.company}</p>
             </div>
             <p className={`text-[11px] leading-relaxed ${subtleText}`}>{exp.description}</p>
+            <ul className={`list-disc pl-4 space-y-1 text-[11px] leading-relaxed ${mutedText}`}>
+              {exp.highlights.map((bullet) => (
+                <li key={bullet}>{bullet}</li>
+              ))}
+            </ul>
             <div className="flex flex-wrap gap-1 pt-0.5">
               {exp.technologies.map((tech) => (
                 <span
@@ -561,6 +576,14 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
 
         <div className="flex flex-wrap gap-1.5">
           <a
+            href="/resume.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-300 hover:bg-amber-400 text-slate-950 text-[11px] font-semibold"
+          >
+            <FileText className="w-3.5 h-3.5" /> Resume
+          </a>
+          <a
             href="https://github.com/arthist03"
             target="_blank"
             rel="noopener noreferrer"
@@ -653,35 +676,8 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
         </button>
       </form>
     </div>
-  );
+    );
   }
 
-  // Pit Stop Station (07 · Pit Stop) -> Classic Website Portal
-  return (
-    <div className="space-y-3">
-      <div className={`p-3.5 rounded-xl space-y-2.5 ${subCardSurface}`}>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-red-500">
-            Box Box · Pit Lane Open
-          </span>
-          <Flag className="w-4 h-4 text-red-500 shrink-0" />
-        </div>
-        <p className="text-[13px] font-semibold leading-snug">
-          Classic Editorial Portfolio Pit Stop
-        </p>
-        <p className={`text-[12px] leading-relaxed ${mutedText}`}>
-          Step inside the classic bento portfolio to browse every section, live 3D CAD viewer, and biosignal DSP demo. Press Exit anytime to launch straight back onto the circuit from the Pit Box.
-        </p>
-      </div>
-
-      <button
-        type="button"
-        onClick={onEnterClassicSite}
-        className="w-full py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[12px] font-semibold whitespace-nowrap inline-flex items-center justify-center gap-2 transition-transform active:scale-[0.98]"
-      >
-        <Flag className="w-3.5 h-3.5" />
-        <span>Enter Pit Stop · Classic Website</span>
-      </button>
-    </div>
-  );
+  return null;
 };
