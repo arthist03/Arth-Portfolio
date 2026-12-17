@@ -83,7 +83,7 @@ const Hero3D: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full min-h-[300px] md:min-h-[450px] overflow-hidden"
+      className="relative w-full h-full min-h-[290px] md:min-h-[340px] overflow-hidden"
       style={{ touchAction: 'pan-y' }}
     >
       {/* Interactive CAD Mode Controls (top-right) */}
@@ -120,18 +120,19 @@ const Hero3D: React.FC = () => {
         )}
       </div>
 
-      {/* Static preview ONLY when browser lacks WebGL support */}
+      {/* Transparent CAD schematic fallback ONLY when WebGL is unavailable */}
       {!isLoaded ? (
-        <div className="relative h-full w-full flex flex-col items-center justify-center p-6 text-center bg-transparent">
+        <div className="relative h-full w-full flex flex-col items-center justify-between pt-14 pb-4 px-5 text-center bg-transparent">
           <img
-            src="/magfy_preview.png"
-            alt="Magfy Optical CAD Assembly Preview"
-            className="w-40 h-40 object-contain mb-3 select-none mix-blend-multiply dark:mix-blend-normal dark:rounded-xl dark:bg-white/95 dark:p-2"
+            src="/magfy-cad.svg"
+            alt="Magfy Optical CAD Assembly Blueprint"
+            className="w-full max-w-[260px] h-48 sm:h-56 object-contain select-none"
             loading="lazy"
           />
-          <p className="text-xs font-mono-code font-semibold text-slate-700 dark:text-neutral-200 max-w-[240px]">
-            Magfy Optical Aid · Static CAD Preview
-          </p>
+          <div className="w-full flex items-center justify-between gap-2 pt-2 border-t border-slate-300/80 dark:border-neutral-700/80 text-[10px] font-mono-code font-bold uppercase text-slate-600 dark:text-neutral-300">
+            <span>Magfy Optical Aid · Static CAD Preview</span>
+            <span className="hidden sm:inline text-slate-500 dark:text-neutral-400">magfy.stl</span>
+          </div>
         </div>
       ) : (
         <div className="relative h-full w-full z-10" style={{ touchAction: 'pan-y' }}>

@@ -231,15 +231,15 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
           </div>
 
           {/* Core Technologies Card */}
-          <div className="neobrutal-card p-5 sm:p-6 flex flex-col justify-between col-span-1 md:col-span-2 row-span-1 md:row-span-2 bg-emerald-50 dark:bg-[#1f1f1f] min-h-[260px] md:min-h-0">
+          <div className="neobrutal-card p-5 sm:p-6 flex flex-col justify-start gap-4 col-span-1 md:col-span-2 row-span-1 md:row-span-2 bg-emerald-50 dark:bg-[#1f1f1f]">
             <div>
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center justify-between mb-3.5">
                 <h3 className="font-display font-bold text-lg text-slate-900 dark:text-white uppercase">
                   Core Technologies
                 </h3>
                 <Network className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0" />
               </div>
-              <div className="flex flex-wrap gap-2.5">
+              <div className="flex flex-wrap gap-2">
                 {TECH_STACK.map((tech) => {
                   const isSelected = activeTech === tech;
                   return (
@@ -261,11 +261,14 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t-2 border-slate-900 dark:border-neutral-700 font-mono-code text-[11px] text-slate-700 dark:text-neutral-400 flex items-center justify-between uppercase">
-              <span className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 bg-emerald-500 border border-slate-900" />
+            <div className="mt-auto pt-3 border-t-2 border-slate-900 dark:border-neutral-700 space-y-2">
+              <p className="text-xs font-medium text-slate-700 dark:text-neutral-300">
+                Clinical biosignal ML, surgical vision pipelines, edge TFLite mobile screening, and firmware prototyping.
+              </p>
+              <div className="font-mono-code text-[11px] text-slate-700 dark:text-neutral-400 flex items-center gap-2 uppercase">
+                <span className="w-2.5 h-2.5 bg-emerald-500 border border-slate-900 shrink-0" />
                 Click any skill to filter projects
-              </span>
+              </div>
             </div>
           </div>
 
@@ -306,7 +309,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
           </div>
 
           {/* Interactive 3D CAD Viewport */}
-          <div className="neobrutal-card relative col-span-1 md:col-span-2 row-span-1 md:row-span-2 overflow-hidden flex flex-col justify-between bg-slate-50 dark:bg-[#1f1f1f] min-h-[340px] md:min-h-[420px]">
+          <div className="neobrutal-card relative col-span-1 md:col-span-2 row-span-1 md:row-span-2 overflow-hidden flex flex-col justify-between bg-slate-50 dark:bg-[#1f1f1f] min-h-[290px] md:min-h-[340px]">
             <div className="absolute top-3.5 left-4 z-20 pointer-events-none">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 border-2 border-slate-900 dark:border-neutral-400 bg-white/95 dark:bg-[#272727] text-[10px] font-mono-code font-bold uppercase tracking-wider text-slate-900 dark:text-white shadow-[2px_2px_0px_0px_#0f172a]">
                 <Terminal className="w-3.5 h-3.5" />
@@ -428,7 +431,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
 
           <div className="flex flex-wrap items-center justify-center gap-2.5 mb-10">
             {PROJECT_CATEGORIES.map((category) => {
-              const active = activeFilter === category;
+              const active = activeFilter === category && !(activeTech && category === 'ALL');
               return (
                 <button
                   key={category}
