@@ -31,8 +31,7 @@ export const PROJECTS: ProjectItem[] = [
     badge: 'Discover Applied Sciences (2026)',
     description:
       'A clinical risk assessment model evaluating maternal physiological parameters with Random Forest and Support Vector Machine classifiers, incorporating structured feature engineering to identify key risk indicators.',
-    image:
-      'https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=600&h=360&fit=crop&auto=format&q=75',
+    image: '/projects/preterm-ehg.svg',
     tags: ['Python', 'Scikit-learn', 'Random Forest', 'SVM'],
     link: 'https://link.springer.com/article/10.1007/s42452-026-08571-8',
     linkLabel: 'Read Paper on Springer',
@@ -62,9 +61,10 @@ export const PROJECTS: ProjectItem[] = [
     title: 'Real-Time Hand Gesture Classification',
     description:
       'A computer vision pipeline combining MediaPipe skeletal hand tracking with OpenCV and a convolutional neural network for responsive real-time gesture identification.',
-    image:
-      'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=600&h=360&fit=crop&auto=format&q=75',
+    image: '/projects/gesture-cv.svg',
     tags: ['Python', 'OpenCV', 'MediaPipe', 'CNN'],
+    link: 'https://github.com/arthist03/Gestural-Dual-Mode-Medical-Manipulator',
+    linkLabel: 'View Repository',
     categories: ['COMPUTER VISION', 'DEEP LEARNING'],
     clinicalProblem:
       'Touchless gesture interfaces enable sterile control of medical displays and assistive devices without breaking surgical asepsis.',
@@ -91,8 +91,7 @@ export const PROJECTS: ProjectItem[] = [
     title: 'Customer Churn Prediction Network',
     description:
       'A deep neural network implemented in TensorFlow for customer retention modeling, featuring categorical feature pipelines, training diagnostic curves, and performance evaluation metrics.',
-    image:
-      'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=600&h=360&fit=crop&auto=format&q=75',
+    image: '/projects/churn-nn.svg',
     tags: ['Python', 'TensorFlow', 'Neural Networks', 'Data Science'],
     link: 'https://github.com/arthist03/Predict-Customer-Churn',
     linkLabel: 'View Repository',
@@ -123,8 +122,7 @@ export const PROJECTS: ProjectItem[] = [
     badge: 'Edge AI • On-Device TFLite',
     description:
       'An Android application built with Kotlin and Firebase integrating TensorFlow Lite on-device models for automated retinal image screening and patient record management.',
-    image:
-      'https://plus.unsplash.com/premium_photo-1722653260560-f96ad79df08b?w=600&auto=format&fit=crop&q=75',
+    image: '/projects/eyecare-tflite.svg',
     tags: ['Kotlin', 'Firebase', 'TensorFlow Lite', 'Medical AI'],
     link: 'https://github.com/arthist03/Eye-Care-For-You',
     linkLabel: 'View Repository',
@@ -154,8 +152,7 @@ export const PROJECTS: ProjectItem[] = [
     title: 'Magic ML Model Visualization',
     description:
       'An educational Python dashboard for visualizing machine learning training dynamics, decision surfaces, and evaluation metrics across fundamental algorithms.',
-    image:
-      'https://images.unsplash.com/photo-1672922310200-fff31138251e?w=600&auto=format&fit=crop&q=75',
+    image: '/projects/medtech-magicml.svg',
     tags: ['Python', 'Machine Learning', 'EDA', 'Visualization'],
     link: 'https://github.com/arthist03/Magic-ML',
     linkLabel: 'View Repository',
@@ -184,9 +181,8 @@ export const PROJECTS: ProjectItem[] = [
     title: 'Additional Engineering Repositories',
     description:
       'Explore open-source implementations on GitHub covering biomedical signal analysis, embedded firmware, computer vision, and applied machine learning research.',
-    image:
-      'https://images.unsplash.com/photo-1555949963-aa79dcee981c?w=600&h=360&fit=crop&auto=format&q=75',
-    tags: ['AI/ML', 'Computer Vision', 'Biomedical Systems', 'Firmware'],
+    image: '/projects/medtech-repos.svg',
+    tags: ['AI/ML', 'PyTorch', 'C++ & MATLAB', 'Firmware'],
     link: 'https://github.com/arthist03',
     linkLabel: 'Explore GitHub',
     categories: ['MEDICAL AI', 'COMPUTER VISION', 'DEEP LEARNING'],
@@ -224,26 +220,26 @@ export const TECH_STACK: string[] = [
   'Python',
   'PyTorch',
   'TensorFlow',
+  'TensorFlow Lite',
+  'Scikit-learn',
   'OpenCV',
   'MediaPipe',
-  'Unity & Vuforia',
   'Kotlin',
   'Firebase',
-  'React / Vite',
-  'Tailwind',
+  'C++ & MATLAB',
 ];
 
 export const TECH_TO_CATEGORY = new Map<string, ProjectCategory>([
   ['python', 'ALL'],
-  ['pytorch', 'DEEP LEARNING'],
+  ['pytorch', 'ALL'],
   ['tensorflow', 'DEEP LEARNING'],
+  ['tensorflow lite', 'MEDICAL AI'],
+  ['scikit-learn', 'MEDICAL AI'],
   ['opencv', 'COMPUTER VISION'],
   ['mediapipe', 'COMPUTER VISION'],
-  ['unity & vuforia', 'COMPUTER VISION'],
   ['kotlin', 'MEDICAL AI'],
   ['firebase', 'MEDICAL AI'],
-  ['react / vite', 'ALL'],
-  ['tailwind', 'ALL'],
+  ['c++ & matlab', 'ALL'],
 ]);
 
 export const TECH_MATCH_IDS = new Map<string, Set<string>>();
@@ -253,7 +249,7 @@ for (const tech of TECH_STACK) {
   for (const project of PROJECTS) {
     const matched = project.tags.some((t) => {
       const tl = t.toLowerCase();
-      return tl.includes(key) || key.includes(tl);
+      return tl === key || tl.includes(key);
     });
     if (matched) ids.add(project.id);
   }
@@ -267,6 +263,6 @@ export function getFilteredProjects(
   const base = CATEGORY_INDEX.get(category) ?? PROJECTS;
   if (!activeTech) return base;
   const matchSet = TECH_MATCH_IDS.get(activeTech.toLowerCase());
-  if (!matchSet || matchSet.size === 0) return base;
+  if (!matchSet || matchSet.size === 0) return [];
   return base.filter((p) => matchSet.has(p.id));
 }

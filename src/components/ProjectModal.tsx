@@ -25,7 +25,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.25 }}
+          transition={{ duration: 0.14 }}
           onClick={onClose}
           className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
           role="dialog"
@@ -33,10 +33,10 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
           aria-labelledby="project-modal-title"
         >
           <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            initial={{ opacity: 0.92, y: 10, scale: 0.99 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.98 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, y: 8, scale: 0.99 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
             className="neobrutal-card w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-white dark:bg-[#1f1f1f] p-5 sm:p-8"
           >

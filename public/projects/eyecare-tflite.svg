@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <rect width="640" height="360" fill="#0f172a"/>
+  <circle cx="195" cy="180" r="98" fill="#450a0a" stroke="#f97316" stroke-width="3"/>
+  <circle cx="195" cy="180" r="64" stroke="#fb923c" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <circle cx="158" cy="176" r="18" fill="#fde047" fill-opacity="0.85"/>
+  <path d="M158 176C188 150 220 144 268 156M158 176C190 198 228 206 270 194M158 176C174 134 196 110 232 104" stroke="#fca5a5" stroke-width="2.2" stroke-linecap="round"/>
+  <rect x="332" y="72" width="268" height="216" rx="12" fill="#1e293b" stroke="#334155" stroke-width="2"/>
+  <text x="354" y="108" fill="#f59e0b" font-family="monospace" font-size="13" font-weight="700">EDGE OPHTHALMIC SCREENING</text>
+  <text x="354" y="140" fill="#e2e8f0" font-family="monospace" font-size="12">• Native Kotlin Camera UI</text>
+  <text x="354" y="168" fill="#e2e8f0" font-family="monospace" font-size="12">• Quantized TFLite Model</text>
+  <text x="354" y="196" fill="#e2e8f0" font-family="monospace" font-size="12">• Firebase Triage History</text>
+  <rect x="354" y="222" width="224" height="42" rx="8" fill="#0f172a" stroke="#10b981" stroke-width="1.5"/>
+  <text x="372" y="248" fill="#10b981" font-family="monospace" font-size="12" font-weight="700">OFFLINE ANDROID SCREENING</text>
+</svg>

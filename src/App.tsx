@@ -10,8 +10,7 @@ const ClassicPortfolioView = lazy(() => import('./components/ClassicPortfolioVie
 
 function App() {
   const profile = useMemo(() => getDeviceProfile(), []);
-  const startInQuickView =
-    !profile.webglSupported || profile.deviceClass === 'mobile' || profile.tier === 'low';
+  const startInQuickView = !profile.webglSupported || profile.deviceClass === 'mobile';
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [mountWorld, setMountWorld] = useState(false);
   const [loaderPhase, setLoaderPhase] = useState<AKLoaderPhase | 'done'>(() =>
@@ -114,7 +113,7 @@ function App() {
           <Suspense
             fallback={
               <div className="min-h-screen bg-[#fbfaf5] dark:bg-[#181818] text-slate-900 dark:text-white flex items-center justify-center font-mono-code text-xs uppercase tracking-wider">
-                Loading Quick View...
+                Loading Portfolio...
               </div>
             }
           >

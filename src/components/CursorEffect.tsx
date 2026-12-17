@@ -124,11 +124,24 @@ const CursorEffect = () => {
       }
     };
 
+    const hideCursor = () => {
+      if (cursorRef.current && innerCursorRef.current) {
+        cursorRef.current.style.opacity = "0";
+        innerCursorRef.current.style.opacity = "0";
+      }
+    };
+
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    window.addEventListener("scroll", hideCursor, { passive: true });
+    window.addEventListener("blur", hideCursor);
+    document.documentElement.addEventListener("mouseleave", hideCursor);
     animationId.current = requestAnimationFrame(updateCursor);
 
     return () => {
       window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("scroll", hideCursor);
+      window.removeEventListener("blur", hideCursor);
+      document.documentElement.removeEventListener("mouseleave", hideCursor);
       if (animationId.current) cancelAnimationFrame(animationId.current);
     };
   }, [isTouchDevice, theme, updateCursor, createParticle]);

@@ -36,7 +36,7 @@ const METRICS = [
     value: '95.85%',
     label: 'Peak AUC-ROC',
     sub: 'SVM • 92.36% Acc',
-    color: 'text-indigo-700 dark:text-indigo-400',
+    color: 'text-indigo-700 dark:text-sky-300',
   },
   {
     value: '92.50%',
@@ -91,10 +91,10 @@ const ResearchSpotlight: React.FC = () => {
 
         {/* Springer Nature Publication Showcase */}
         <motion.article
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0.92, y: 12 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          viewport={{ once: true, amount: 0.05 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
           className="neobrutal-card p-5 sm:p-8 bg-white dark:bg-[#1f1f1f]"
         >
           {/* Top Metadata Strip */}
@@ -161,7 +161,7 @@ const ResearchSpotlight: React.FC = () => {
                     key={item.step}
                     className="p-2.5 rounded-lg border-2 border-slate-900 dark:border-neutral-600 bg-slate-50 dark:bg-[#272727]"
                   >
-                    <span className="block text-[10px] font-mono-code font-bold text-indigo-700 dark:text-indigo-400">
+                    <span className="block text-[10px] font-mono-code font-bold text-indigo-700 dark:text-sky-300">
                       {item.step}
                     </span>
                     <span className="block text-xs font-bold text-slate-900 dark:text-white mt-0.5">

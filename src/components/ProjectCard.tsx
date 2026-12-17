@@ -22,10 +22,10 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ project, onSelect }) => {
 
   return (
     <motion.article
-      initial={{ opacity: 0, y: 24 }}
+      initial={{ opacity: 0.92, y: 12 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
       role="button"
       tabIndex={0}
       aria-label={`Inspect case study: ${title}`}

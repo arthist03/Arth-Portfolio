@@ -215,7 +215,7 @@ export function getDeviceProfile(): DeviceProfile {
     dustCapacity,
     rainCount,
     telemetryIntervalSec: deviceClass === 'mobile' ? 0.16 : 0.12,
-    autoMount3D: webglSupported && tier !== 'low',
+    autoMount3D: webglSupported,
     roadSegments,
     terrainGridSegs,
     scenerySteps,

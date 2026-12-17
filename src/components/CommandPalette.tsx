@@ -215,6 +215,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         onClose();
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -229,8 +230,8 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
         filtered[activeIndex].action();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [isOpen, filtered, activeIndex, onClose]);
 
   return (
@@ -240,7 +241,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
+          transition={{ duration: 0.14 }}
           onClick={onClose}
           className="fixed inset-0 z-[110] bg-black/55 backdrop-blur-sm flex items-start justify-center pt-[12vh] px-4"
           role="dialog"
@@ -248,10 +249,10 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
           aria-label="Command palette"
         >
           <motion.div
-            initial={{ opacity: 0, y: -12, scale: 0.98 }}
+            initial={{ opacity: 0.9, y: -8, scale: 0.99 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10, scale: 0.98 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, y: -6, scale: 0.99 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
             className="neobrutal-card w-full max-w-lg overflow-hidden bg-white dark:bg-[#1f1f1f]"
           >

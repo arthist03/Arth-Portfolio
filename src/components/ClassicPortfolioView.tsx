@@ -109,7 +109,9 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
       const lower = tech.toLowerCase();
       setActiveTech((prev) => (prev === tech ? null : tech));
       setActiveFilter(TECH_TO_CATEGORY.get(lower) ?? 'ALL');
-      navigateToSection('projects');
+      window.requestAnimationFrame(() => {
+        navigateToSection('projects');
+      });
     },
     [navigateToSection]
   );
@@ -181,10 +183,10 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
 
         <div
           id="about"
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6 auto-rows-auto md:auto-rows-[235px]"
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6 items-stretch"
         >
           {/* Main Hero Profile Card */}
-          <div className="neobrutal-card p-5 sm:p-6 md:p-8 flex flex-col justify-between col-span-1 md:col-span-2 row-span-1 md:row-span-2 bg-amber-50 dark:bg-[#1f1f1f] min-h-[280px] md:min-h-0 group transition-colors duration-300">
+          <div className="neobrutal-card p-5 sm:p-6 md:p-7 flex flex-col justify-between col-span-1 md:col-span-2 row-span-1 md:row-span-2 bg-amber-50 dark:bg-[#1f1f1f] group transition-colors duration-300">
             <div className="flex flex-col sm:flex-row items-center sm:items-start md:items-center gap-4 sm:gap-6 text-center sm:text-left">
               <div className="relative w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 shrink-0">
                 <div className="w-full h-full rounded-xl overflow-hidden border-[3px] border-slate-900 dark:border-neutral-300 bg-slate-900 shadow-[4px_4px_0px_0px_#0f172a] dark:shadow-[4px_4px_0px_0px_#000000] group-hover:scale-105 transition-transform duration-300">
@@ -203,7 +205,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
                 <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-tight text-slate-900 dark:text-white uppercase">
                   Arth Kadiya
                 </h2>
-                <p className="text-xs sm:text-sm font-mono-code font-bold uppercase text-indigo-700 dark:text-indigo-400 mt-1">
+                <p className="text-xs sm:text-sm font-mono-code font-bold uppercase text-indigo-700 dark:text-sky-300 mt-1">
                   AI/ML &amp; Biomedical Engineer
                 </p>
                 <p className="text-xs font-semibold text-slate-600 dark:text-neutral-400 flex items-center justify-center sm:justify-start gap-1.5 mt-2.5">
@@ -268,43 +270,43 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
           </div>
 
           {/* Work Highlight */}
-          <div className="neobrutal-card p-5 sm:p-6 flex flex-col justify-between col-span-1 md:col-span-2 row-span-1 bg-blue-50 dark:bg-[#1f1f1f]">
+          <div className="neobrutal-card p-5 sm:p-6 flex flex-col justify-between gap-3 col-span-1 md:col-span-2 row-span-1 bg-blue-50 dark:bg-[#1f1f1f]">
             <div className="flex items-center justify-between">
               <h3 className="font-display font-bold text-base text-slate-900 dark:text-white uppercase">
                 Latest Experience
               </h3>
-              <Award className="w-5 h-5 text-blue-700 dark:text-blue-400 shrink-0" />
+              <Award className="w-5 h-5 text-blue-700 dark:text-sky-300 shrink-0" />
             </div>
-            <div className="mt-2 space-y-1">
+            <div className="space-y-1.5">
               <p className="text-sm font-bold text-slate-900 dark:text-white">
                 AI/ML Intern @ Sudhir Srivastava Innovations
               </p>
-              <p className="text-xs font-mono-code text-slate-600 dark:text-neutral-400">
-                Developed AI algorithms for advanced Medical Robotics (2025)
+              <p className="text-xs font-mono-code text-slate-600 dark:text-neutral-300">
+                PyTorch vision tracking &amp; Unity surgical robotics simulation (2025)
               </p>
             </div>
           </div>
 
           {/* Education Highlight */}
-          <div className="neobrutal-card p-5 sm:p-6 flex flex-col justify-between col-span-1 md:col-span-2 row-span-1 bg-orange-50 dark:bg-[#1f1f1f]">
+          <div className="neobrutal-card p-5 sm:p-6 flex flex-col justify-between gap-3 col-span-1 md:col-span-2 row-span-1 bg-orange-50 dark:bg-[#1f1f1f]">
             <div className="flex items-center justify-between">
               <h3 className="font-display font-bold text-base text-slate-900 dark:text-white uppercase">
                 Academic Credentials
               </h3>
-              <GraduationCap className="w-5 h-5 text-orange-700 dark:text-orange-400 shrink-0" />
+              <GraduationCap className="w-5 h-5 text-orange-700 dark:text-amber-300 shrink-0" />
             </div>
-            <div className="mt-2 space-y-1">
+            <div className="space-y-1.5">
               <p className="text-sm font-bold text-slate-900 dark:text-white">
                 Masters in Medical Technologies
               </p>
-              <p className="text-xs font-mono-code text-slate-600 dark:text-neutral-400">
-                Joint Program by IIT Jodhpur and AIIMS Jodhpur (2025–2027)
+              <p className="text-xs font-mono-code text-slate-600 dark:text-neutral-300">
+                Joint Program: IIT Jodhpur &amp; AIIMS Jodhpur (2025 - 2027)
               </p>
             </div>
           </div>
 
           {/* Interactive 3D CAD Viewport */}
-          <div className="neobrutal-card relative col-span-1 md:col-span-2 row-span-1 md:row-span-2 overflow-hidden flex flex-col justify-between bg-slate-50 dark:bg-[#1f1f1f] min-h-[340px] md:min-h-0">
+          <div className="neobrutal-card relative col-span-1 md:col-span-2 row-span-1 md:row-span-2 overflow-hidden flex flex-col justify-between bg-slate-50 dark:bg-[#1f1f1f] min-h-[340px] md:min-h-[420px]">
             <div className="absolute top-3.5 left-4 z-20 pointer-events-none">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 border-2 border-slate-900 dark:border-neutral-400 bg-white/95 dark:bg-[#272727] text-[10px] font-mono-code font-bold uppercase tracking-wider text-slate-900 dark:text-white shadow-[2px_2px_0px_0px_#0f172a]">
                 <Terminal className="w-3.5 h-3.5" />
@@ -321,11 +323,6 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
               >
                 <Hero3D />
               </Suspense>
-            </div>
-            <div className="absolute bottom-3.5 left-4 z-20 pointer-events-none">
-              <p className="text-[10px] font-mono-code font-bold uppercase text-slate-600 dark:text-neutral-400">
-                // DRAG TO ORBIT · SWITCH SHADER ABOVE
-              </p>
             </div>
           </div>
 
@@ -354,15 +351,15 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
 
             <div className="grid grid-cols-3 gap-2 text-center my-2">
               <div className="p-2 border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] rounded-lg shadow-[1.5px_1.5px_0px_0px_#0f172a]">
-                <p className="text-sm font-bold font-mono-code text-indigo-700 dark:text-indigo-400">1</p>
+                <p className="text-sm font-bold font-mono-code text-indigo-700 dark:text-sky-300">1</p>
                 <p className="text-[10px] font-mono-code font-bold uppercase text-slate-600 dark:text-neutral-300">
                   Journal Paper
                 </p>
               </div>
               <div className="p-2 border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] rounded-lg shadow-[1.5px_1.5px_0px_0px_#0f172a]">
-                <p className="text-sm font-bold font-mono-code text-purple-700 dark:text-purple-400">4</p>
+                <p className="text-sm font-bold font-mono-code text-purple-700 dark:text-purple-300">4</p>
                 <p className="text-[10px] font-mono-code font-bold uppercase text-slate-600 dark:text-neutral-300">
-                  Clinical Roles
+                  Engg &amp; Clinical
                 </p>
               </div>
               <div className="p-2 border-2 border-slate-900 dark:border-neutral-400 bg-white dark:bg-[#272727] rounded-lg shadow-[1.5px_1.5px_0px_0px_#0f172a]">
@@ -514,6 +511,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
         onClose={() => setIsPaletteOpen(false)}
         onSelectProject={onSelectProject}
         onNavigate={navigateToSection}
+        onOpenWorld={onEnter3DWorld}
       />
 
       <CursorEffect />

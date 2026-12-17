@@ -73,7 +73,7 @@ const Footer: React.FC = () => {
       </div>
 
       <div className="max-w-6xl mx-auto mt-6 pt-5 border-t border-slate-300 dark:border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono-code text-slate-600 dark:text-neutral-400">
-        <span>© 2026 Arth Kadiya. Built with React, Vite &amp; Three.js.</span>
+        <span>© 2026 Arth Kadiya. Built with React, Vite &amp; WebGL.</span>
         <span>Hosted at arthkadiya.me</span>
       </div>
     </footer>

@@ -29,7 +29,7 @@ const Hero3D: React.FC = () => {
   const controlsRef = useRef<OrbitControlsImpl>(null);
 
   const [mode, setMode] = useState<CadViewMode>('solid');
-  const [isLoaded, setIsLoaded] = useState<boolean>(profile.autoMount3D);
+  const [isLoaded, setIsLoaded] = useState<boolean>(profile.webglSupported);
   const [isInView, setIsInView] = useState<boolean>(true);
   const [isTabVisible, setIsTabVisible] = useState<boolean>(
     typeof document !== 'undefined' ? !document.hidden : true
@@ -120,28 +120,18 @@ const Hero3D: React.FC = () => {
         )}
       </div>
 
-      {/* Low-memory / legacy device fallback: zero WebGL RAM allocated until tapped */}
+      {/* Static preview ONLY when browser lacks WebGL support */}
       {!isLoaded ? (
-        <div className="relative h-full w-full flex flex-col items-center justify-center p-6 text-center bg-slate-50 dark:bg-[#181818]">
+        <div className="relative h-full w-full flex flex-col items-center justify-center p-6 text-center bg-transparent">
           <img
             src="/magfy_preview.png"
-            alt="3D Optical Magnifier CAD Model Preview"
-            className="w-40 h-40 object-contain mb-3 select-none"
+            alt="Magfy Optical CAD Assembly Preview"
+            className="w-40 h-40 object-contain mb-3 select-none mix-blend-multiply dark:mix-blend-normal dark:rounded-xl dark:bg-white/95 dark:p-2"
             loading="lazy"
           />
-          <p className="text-xs font-mono-code text-slate-600 dark:text-neutral-300 mb-3 max-w-[230px]">
-            Interactive 3D Optical CAD Assembly
+          <p className="text-xs font-mono-code font-semibold text-slate-700 dark:text-neutral-200 max-w-[240px]">
+            Magfy Optical Aid · Static CAD Preview
           </p>
-          {profile.webglSupported && (
-            <button
-              type="button"
-              onClick={() => setIsLoaded(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono-code font-bold uppercase whitespace-nowrap rounded-lg border-2 border-slate-900 dark:border-white bg-amber-200 dark:bg-amber-400 text-slate-900 shadow-[2px_2px_0px_0px_#0f172a] active:scale-95 transition-transform"
-            >
-              <Box className="w-3.5 h-3.5" />
-              Inspect 3D CAD
-            </button>
-          )}
         </div>
       ) : (
         <div className="relative h-full w-full z-10" style={{ touchAction: 'pan-y' }}>
@@ -207,6 +197,11 @@ const Hero3D: React.FC = () => {
             <span className="px-2 py-0.5 rounded border border-slate-300 dark:border-neutral-700 bg-white/80 dark:bg-[#181818]/80 text-[9px] font-mono-code font-bold uppercase text-slate-600 dark:text-neutral-300">
               magfy.stl • Optical CAD
             </span>
+          </div>
+          <div className="absolute bottom-3.5 left-4 z-20 pointer-events-none">
+            <p className="text-[10px] font-mono-code font-bold uppercase text-slate-600 dark:text-neutral-300">
+              // DRAG TO ORBIT · SWITCH SHADER ABOVE
+            </p>
           </div>
         </div>
       )}
