@@ -53,7 +53,7 @@ const FallbackF1Body: React.FC<{
     }
   };
   return (
-    <group position={[0, 0.14, 0]}>
+    <group position={[0, 0.13, 0]}>
       <mesh position={[0, 0.24, -0.4]} castShadow receiveShadow>
         <boxGeometry args={[0.58, 0.28, 3.6]} />
         <meshPhysicalMaterial color="#dc2626" roughness={0.18} metalness={0.2} clearcoat={0.95} />

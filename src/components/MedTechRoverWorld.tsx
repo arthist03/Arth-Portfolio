@@ -163,7 +163,7 @@ const scratchTanFar = new THREE.Vector3();
 const scratchPtFront = new THREE.Vector3();
 const scratchPtRear = new THREE.Vector3();
 const scratchRight = new THREE.Vector3();
-const ROAD_SURFACE_OFFSET = 0.052; // 0.045m road asphalt height + 7mm clean contact clearance
+const ROAD_SURFACE_OFFSET = 0.045; // Exact match with ryRoad (pt.y + 0.045) in journeySpline.ts
 const scratchCarFwd = new THREE.Vector3();
 const scratchCarRight = new THREE.Vector3();
 const scratchCamDesired = new THREE.Vector3();
@@ -876,28 +876,18 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     }
 
     if (bodyChassisRef.current) {
-      const dynPitch = THREE.MathUtils.clamp(r.longAccel * 0.00055, -0.014, 0.012);
+      const dynPitch = THREE.MathUtils.clamp(r.longAccel * 0.00032, -0.008, 0.008);
       const pitch = isCrashing ? -0.09 : slopePitch + dynPitch;
       const roll = isCrashing
         ? 0.14
-        : THREE.MathUtils.clamp(turnSigned * 0.46 * speedRollRatio, -0.055, 0.055);
-      const heaveAmp = 0.002 + 0.004 * THREE.MathUtils.clamp(speedMag / 50.0, 0, 1);
-      const heave =
-        !isCrashing && speedMag > 0.6
-          ? (0.5 + 0.5 * Math.sin(r.distanceTravelled * 3.8)) * heaveAmp
-          : 0;
-      // Keep bottom of wing, floor, and tyres strictly >= roadGroundY under pitch/roll/squat
-      const clearanceLift = isCrashing
-        ? 0.04
-        : Math.abs(dynPitch) * 1.4 + Math.abs(roll) * 0.85 + heave;
+        : THREE.MathUtils.clamp(turnSigned * 0.22 * speedRollRatio, -0.024, 0.024);
       const pitchBlend = 1 - Math.exp(-32 * dt);
       const rollBlend = 1 - Math.exp(-12 * dt);
       bodyChassisRef.current.rotation.x +=
         (pitch - bodyChassisRef.current.rotation.x) * pitchBlend;
       bodyChassisRef.current.rotation.z +=
         (roll - bodyChassisRef.current.rotation.z) * rollBlend;
-      bodyChassisRef.current.position.y +=
-        (clearanceLift - bodyChassisRef.current.position.y) * pitchBlend;
+      bodyChassisRef.current.position.y = isCrashing ? 0.04 : 0;
     }
 
     // Rotate front steering knuckles (FL/FR) with subtle Ackermann inner-wheel lead
