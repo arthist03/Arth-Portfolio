@@ -46,6 +46,9 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ project, onSelect }) => {
           className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500 ease-out"
           loading="lazy"
           decoding="async"
+          onError={(e) => {
+            e.currentTarget.style.display = 'none';
+          }}
         />
 
         {badge && (

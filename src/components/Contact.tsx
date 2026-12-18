@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Send, Github, Linkedin, Mail, Loader2, Copy, Check, FileText } from "lucide-react";
 import emailjs from "@emailjs/browser";
@@ -7,13 +7,25 @@ import { buildSafeMailtoHref, validateContactForm } from "../utils/contactSecuri
 const Contact = () => {
   const formRef = useRef<HTMLFormElement>(null);
   const lastSentAtRef = useRef(0);
+  const copyTimerRef = useRef<number | null>(null);
   const [emailCopied, setEmailCopied] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const handleCopyEmail = () => {
-    navigator.clipboard?.writeText("arthpk09@gmail.com").catch(() => undefined);
-    setEmailCopied(true);
-    window.setTimeout(() => setEmailCopied(false), 2000);
+    navigator.clipboard
+      ?.writeText("arthpk09@gmail.com")
+      .then(() => {
+        setEmailCopied(true);
+        if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = window.setTimeout(() => setEmailCopied(false), 2000);
+      })
+      .catch(() => undefined);
   };
   const [submitStatus, setSubmitStatus] = useState<{
     type: "success" | "error" | null;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Theme, ThemeContext } from './themeStore';
 
 function getInitialTheme(): Theme {
@@ -15,6 +15,13 @@ function getInitialTheme(): Theme {
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>(getInitialTheme);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const transitionTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current) window.clearTimeout(transitionTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const root = window.document.documentElement;
@@ -43,7 +50,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const setTheme = useCallback((next: Theme) => {
     setIsTransitioning(true);
     setThemeState(next);
-    window.setTimeout(() => setIsTransitioning(false), 250);
+    if (transitionTimerRef.current) window.clearTimeout(transitionTimerRef.current);
+    transitionTimerRef.current = window.setTimeout(() => setIsTransitioning(false), 250);
   }, []);
 
   const toggleTheme = useCallback(() => {

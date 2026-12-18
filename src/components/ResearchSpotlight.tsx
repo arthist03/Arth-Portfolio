@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   BookOpen,
@@ -61,11 +61,23 @@ const METRICS = [
 const ResearchSpotlight: React.FC = () => {
   const [copiedBib, setCopiedBib] = useState(false);
   const [showAbstract, setShowAbstract] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const handleCopyBibtex = () => {
-    navigator.clipboard?.writeText(BIBTEX_CITATION);
-    setCopiedBib(true);
-    window.setTimeout(() => setCopiedBib(false), 1800);
+    navigator.clipboard
+      ?.writeText(BIBTEX_CITATION)
+      .then(() => {
+        setCopiedBib(true);
+        if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = window.setTimeout(() => setCopiedBib(false), 1800);
+      })
+      .catch(() => undefined);
   };
 
   return (

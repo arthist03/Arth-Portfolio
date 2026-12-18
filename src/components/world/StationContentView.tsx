@@ -147,6 +147,15 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
 
   const formRef = useRef<HTMLFormElement>(null);
   const lastSentAtRef = useRef(0);
+  const copyEmailTimerRef = useRef<number | null>(null);
+  const copyBibTimerRef = useRef<number | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (copyEmailTimerRef.current) window.clearTimeout(copyEmailTimerRef.current);
+      if (copyBibTimerRef.current) window.clearTimeout(copyBibTimerRef.current);
+    };
+  }, []);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<{
     type: 'success' | 'error' | null;
@@ -175,17 +184,25 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
   const filteredProjects = getFilteredProjects(projectCat, null);
 
   const handleCopyEmail = () => {
-    navigator.clipboard?.writeText('arthpk09@gmail.com').then(() => {
-      setEmailCopied(true);
-      window.setTimeout(() => setEmailCopied(false), 2000);
-    });
+    navigator.clipboard
+      ?.writeText('arthpk09@gmail.com')
+      .then(() => {
+        setEmailCopied(true);
+        if (copyEmailTimerRef.current) window.clearTimeout(copyEmailTimerRef.current);
+        copyEmailTimerRef.current = window.setTimeout(() => setEmailCopied(false), 2000);
+      })
+      .catch(() => undefined);
   };
 
   const handleCopyBibtex = () => {
-    navigator.clipboard?.writeText(BIBTEX_CITATION).then(() => {
-      setCopiedBib(true);
-      window.setTimeout(() => setCopiedBib(false), 1800);
-    });
+    navigator.clipboard
+      ?.writeText(BIBTEX_CITATION)
+      .then(() => {
+        setCopiedBib(true);
+        if (copyBibTimerRef.current) window.clearTimeout(copyBibTimerRef.current);
+        copyBibTimerRef.current = window.setTimeout(() => setCopiedBib(false), 1800);
+      })
+      .catch(() => undefined);
   };
 
   const handleContactSubmit = async (e: React.FormEvent) => {

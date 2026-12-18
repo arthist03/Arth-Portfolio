@@ -22,6 +22,7 @@ function App() {
   const sceneReadyRef = useRef(startInQuickView);
   const loaderStartRef = useRef<number>(performance.now());
   const exitTimerRef = useRef<number | null>(null);
+  const pendingExitTimerRef = useRef<number | null>(null);
 
   const triggerExitSequence = useCallback(() => {
     setLoaderPhase((cur) => {
@@ -60,6 +61,7 @@ function App() {
       window.clearTimeout(tMount);
       window.clearTimeout(tFailSafe);
       if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
+      if (pendingExitTimerRef.current) window.clearTimeout(pendingExitTimerRef.current);
     };
   }, [triggerExitSequence, profile.webglSupported, startInQuickView]);
 
@@ -68,14 +70,16 @@ function App() {
     const elapsed = performance.now() - loaderStartRef.current;
     const minSlamMs = 680;
     const delay = elapsed >= minSlamMs ? 40 : minSlamMs - elapsed;
-    window.setTimeout(() => triggerExitSequence(), delay);
+    if (pendingExitTimerRef.current) window.clearTimeout(pendingExitTimerRef.current);
+    pendingExitTimerRef.current = window.setTimeout(() => triggerExitSequence(), delay);
   }, [triggerExitSequence]);
 
   const handleReplayBoot = useCallback(() => {
     if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
+    if (pendingExitTimerRef.current) window.clearTimeout(pendingExitTimerRef.current);
     loaderStartRef.current = performance.now();
     setLoaderPhase('enter_slam');
-    window.setTimeout(() => {
+    pendingExitTimerRef.current = window.setTimeout(() => {
       triggerExitSequence();
     }, 900);
   }, [triggerExitSequence]);

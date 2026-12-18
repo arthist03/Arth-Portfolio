@@ -76,11 +76,14 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
               </button>
             </div>
 
-            <div className="h-44 sm:h-48 w-full rounded-xl overflow-hidden border-2 border-slate-900 dark:border-neutral-500 mb-5">
+            <div className="h-44 sm:h-48 w-full rounded-xl overflow-hidden border-2 border-slate-900 dark:border-neutral-500 mb-5 bg-slate-100 dark:bg-[#181818]">
               <img
                 src={project.image}
                 alt={project.title}
                 className="w-full h-full object-cover"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
               />
             </div>
 

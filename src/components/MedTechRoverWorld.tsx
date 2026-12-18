@@ -435,8 +435,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     let signedSpeedMeters = 0;
 
     let usingFreeBrain = false;
-    if (true) {
-      if (crashPhase === 'crashed') {
+    if (crashPhase === 'crashed') {
         uTargetRef.current = null;
         travelDirRef.current = 0;
         r.uVel *= Math.exp(-5.5 * dt);
@@ -795,7 +794,6 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
       if (crashPhase === 'approaching' && r.u >= 0.004 && r.u < 0.045) {
         onTriggerCrash();
       }
-    }
 
     if (usingFreeBrain) {
       const pilot = pilotRef.current;
@@ -1547,6 +1545,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
 
   useEffect(() => {
     const mountedAt = performance.now();
+    let tourTimer: number | null = null;
     const tick = window.setInterval(() => {
       if (bootCompletedRef.current) return;
       const elapsed = performance.now() - mountedAt;
@@ -1576,7 +1575,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         onSceneReady?.();
         try {
           if (window.localStorage.getItem('ak_f1_tour_seen') !== '1') {
-            window.setTimeout(() => setShowTour(true), 850);
+            tourTimer = window.setTimeout(() => setShowTour(true), 850);
           }
         } catch {
           // Ignore storage restrictions in private browsing
@@ -1584,7 +1583,10 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       }
     }, 80);
 
-    return () => window.clearInterval(tick);
+    return () => {
+      window.clearInterval(tick);
+      if (tourTimer !== null) window.clearTimeout(tourTimer);
+    };
   }, [onSceneReady]);
 
   const handleCloseTour = useCallback(() => {

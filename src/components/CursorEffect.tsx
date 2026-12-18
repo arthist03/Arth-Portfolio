@@ -9,6 +9,8 @@ const CursorEffect = () => {
   const mousePos = useRef({ x: -100, y: -100 });
   const cursorPos = useRef({ x: -100, y: -100 });
   const animationId = useRef<number>();
+  const particleTimersRef = useRef<Set<number>>(new Set());
+  const particleElsRef = useRef<Set<HTMLDivElement>>(new Set());
   const { theme } = useTheme();
   const [isTouchDevice, setIsTouchDevice] = useState(false);
 
@@ -36,8 +38,10 @@ const CursorEffect = () => {
       particle.style.backgroundColor = PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)];
       
       document.body.appendChild(particle);
+      particleElsRef.current.add(particle);
 
-      setTimeout(() => {
+      const tAnimate = window.setTimeout(() => {
+        particleTimersRef.current.delete(tAnimate);
         particle.style.opacity = "0";
         const angle = Math.random() * 360;
         const radius = Math.random() * 40 + 20;
@@ -46,12 +50,16 @@ const CursorEffect = () => {
         const ty = Math.sin(rad) * radius;
         particle.style.transform = `translate(-50%, -50%) translate(${tx}px, ${ty}px) rotate(${angle}deg) scale(0.2)`;
       }, 50);
+      particleTimersRef.current.add(tAnimate);
 
-      setTimeout(() => {
+      const tCleanup = window.setTimeout(() => {
+        particleTimersRef.current.delete(tCleanup);
+        particleElsRef.current.delete(particle);
         if (document.body.contains(particle)) {
           document.body.removeChild(particle);
         }
       }, 1000);
+      particleTimersRef.current.add(tCleanup);
     },
     [theme]
   );
@@ -131,6 +139,9 @@ const CursorEffect = () => {
       }
     };
 
+    const timers = particleTimersRef.current;
+    const els = particleElsRef.current;
+
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
     window.addEventListener("scroll", hideCursor, { passive: true });
     window.addEventListener("blur", hideCursor);
@@ -143,6 +154,12 @@ const CursorEffect = () => {
       window.removeEventListener("blur", hideCursor);
       document.documentElement.removeEventListener("mouseleave", hideCursor);
       if (animationId.current) cancelAnimationFrame(animationId.current);
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
+      els.forEach((el) => {
+        if (document.body.contains(el)) document.body.removeChild(el);
+      });
+      els.clear();
     };
   }, [isTouchDevice, theme, updateCursor, createParticle]);
 

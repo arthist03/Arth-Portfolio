@@ -1,13 +1,25 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Github, Linkedin, Mail, Copy, Check } from 'lucide-react';
 
 const Footer: React.FC = () => {
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const copyEmail = () => {
-    navigator.clipboard?.writeText('arthpk09@gmail.com');
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    navigator.clipboard
+      ?.writeText('arthpk09@gmail.com')
+      .then(() => {
+        setCopied(true);
+        if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
+      })
+      .catch(() => undefined);
   };
 
   return (

@@ -1,8 +1,8 @@
-import React, { Suspense, useMemo, useEffect, useState, useRef, useCallback } from 'react';
+import React, { Component, Suspense, useMemo, useEffect, useState, useRef, useCallback } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Stars, Float } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { RotateCcw, Box } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { useTheme } from './themeStore';
 import MagnifyingGlass, { CadViewMode } from './MagnifyingGlass';
 import { getDeviceProfile } from '../utils/deviceTier';
@@ -12,6 +12,27 @@ const CAD_MODES: { id: CadViewMode; label: string }[] = [
   { id: 'wireframe', label: 'Mesh' },
   { id: 'xray', label: 'X-Ray' },
 ];
+
+interface HeroCadErrorBoundaryProps {
+  onError: () => void;
+  children: React.ReactNode;
+}
+
+class HeroCadErrorBoundary extends Component<HeroCadErrorBoundaryProps, { hasError: boolean }> {
+  constructor(props: HeroCadErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch() {
+    this.props.onError();
+  }
+  render() {
+    return this.state.hasError ? null : this.props.children;
+  }
+}
 
 const Hero3DSkeleton: React.FC = () => (
   <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-slate-100/70 dark:bg-[#181818]">
@@ -29,7 +50,8 @@ const Hero3D: React.FC = () => {
   const controlsRef = useRef<OrbitControlsImpl>(null);
 
   const [mode, setMode] = useState<CadViewMode>('solid');
-  const [isLoaded, setIsLoaded] = useState<boolean>(profile.webglSupported);
+  const [cadFailed, setCadFailed] = useState<boolean>(false);
+  const canRender3D = profile.webglSupported && !cadFailed;
   const [isInView, setIsInView] = useState<boolean>(true);
   const [isTabVisible, setIsTabVisible] = useState<boolean>(
     typeof document !== 'undefined' ? !document.hidden : true
@@ -88,7 +110,7 @@ const Hero3D: React.FC = () => {
     >
       {/* Interactive CAD Mode Controls (top-right) */}
       <div className="absolute top-3.5 right-3.5 z-20 flex items-center gap-1.5 flex-wrap justify-end">
-        {isLoaded &&
+        {canRender3D &&
           CAD_MODES.map((item) => {
             const active = mode === item.id;
             return (
@@ -107,7 +129,7 @@ const Hero3D: React.FC = () => {
             );
           })}
 
-        {isLoaded && (
+        {canRender3D && (
           <button
             type="button"
             onClick={handleReset}
@@ -120,8 +142,8 @@ const Hero3D: React.FC = () => {
         )}
       </div>
 
-      {/* Transparent CAD schematic fallback ONLY when WebGL is unavailable */}
-      {!isLoaded ? (
+      {/* Transparent CAD schematic fallback when WebGL is unavailable or STL/WebGL fails */}
+      {!canRender3D ? (
         <div className="relative h-full w-full flex flex-col items-center justify-between pt-14 pb-4 px-5 text-center bg-transparent">
           <img
             src="/magfy-cad.svg"
@@ -136,63 +158,73 @@ const Hero3D: React.FC = () => {
         </div>
       ) : (
         <div className="relative h-full w-full z-10" style={{ touchAction: 'pan-y' }}>
-          <Suspense fallback={<Hero3DSkeleton />}>
-            <Canvas
-              {...canvasConfig}
-              frameloop={shouldRenderLoop ? 'always' : 'demand'}
-              style={{ touchAction: 'pan-y' }}
-            >
-              <ambientLight intensity={theme === 'dark' ? 0.75 : 1.0} />
-              <directionalLight
-                position={[5, 8, 5]}
-                intensity={theme === 'dark' ? 1.35 : 1.75}
-                color={theme === 'dark' ? '#c7d2fe' : '#ffffff'}
-                castShadow={profile.tier === 'high'}
-              />
-              <pointLight
-                position={[-6, -6, -3]}
-                intensity={0.6}
-                color={theme === 'dark' ? '#818cf8' : '#38bdf8'}
-              />
-              <pointLight position={[3, 3, 4]} intensity={0.75} color="#ffffff" />
-
-              {profile.starCount > 0 && (
-                <Stars
-                  radius={50}
-                  depth={30}
-                  count={profile.starCount}
-                  factor={theme === 'dark' ? 2.5 : 1.5}
-                  saturation={0}
-                  fade
-                  speed={profile.reducedMotion ? 0 : 0.25}
-                />
-              )}
-
-              <Float
-                speed={profile.reducedMotion ? 0 : 1.3}
-                rotationIntensity={profile.reducedMotion ? 0 : 0.35}
-                floatIntensity={profile.reducedMotion ? 0 : 0.4}
-              >
-                <MagnifyingGlass mode={mode} reducedMotion={profile.reducedMotion} />
-              </Float>
-
-              <OrbitControls
-                ref={controlsRef}
-                enableZoom={false}
-                enablePan={false}
-                maxPolarAngle={Math.PI / 1.5}
-                minPolarAngle={Math.PI / 3}
-                autoRotate={!profile.reducedMotion}
-                autoRotateSpeed={0.9}
-                dampingFactor={0.06}
-                enableDamping
-                touches={{
-                  ONE: 1,
-                  TWO: 0,
+          <HeroCadErrorBoundary onError={() => setCadFailed(true)}>
+            <Suspense fallback={<Hero3DSkeleton />}>
+              <Canvas
+                {...canvasConfig}
+                frameloop={shouldRenderLoop ? 'always' : 'demand'}
+                style={{ touchAction: 'pan-y' }}
+                onCreated={({ gl }) => {
+                  const el = gl.domElement;
+                  const onLost = (e: Event) => {
+                    e.preventDefault();
+                    setCadFailed(true);
+                  };
+                  el.addEventListener('webglcontextlost', onLost, { once: true });
                 }}
-              />
-            </Canvas>
-          </Suspense>
+              >
+                <ambientLight intensity={theme === 'dark' ? 0.75 : 1.0} />
+                <directionalLight
+                  position={[5, 8, 5]}
+                  intensity={theme === 'dark' ? 1.35 : 1.75}
+                  color={theme === 'dark' ? '#c7d2fe' : '#ffffff'}
+                  castShadow={profile.tier === 'high'}
+                />
+                <pointLight
+                  position={[-6, -6, -3]}
+                  intensity={0.6}
+                  color={theme === 'dark' ? '#818cf8' : '#38bdf8'}
+                />
+                <pointLight position={[3, 3, 4]} intensity={0.75} color="#ffffff" />
+
+                {profile.starCount > 0 && (
+                  <Stars
+                    radius={50}
+                    depth={30}
+                    count={profile.starCount}
+                    factor={theme === 'dark' ? 2.5 : 1.5}
+                    saturation={0}
+                    fade
+                    speed={profile.reducedMotion ? 0 : 0.25}
+                  />
+                )}
+
+                <Float
+                  speed={profile.reducedMotion ? 0 : 1.3}
+                  rotationIntensity={profile.reducedMotion ? 0 : 0.35}
+                  floatIntensity={profile.reducedMotion ? 0 : 0.4}
+                >
+                  <MagnifyingGlass mode={mode} reducedMotion={profile.reducedMotion} />
+                </Float>
+
+                <OrbitControls
+                  ref={controlsRef}
+                  enableZoom={false}
+                  enablePan={false}
+                  maxPolarAngle={Math.PI / 1.5}
+                  minPolarAngle={Math.PI / 3}
+                  autoRotate={!profile.reducedMotion}
+                  autoRotateSpeed={0.9}
+                  dampingFactor={0.06}
+                  enableDamping
+                  touches={{
+                    ONE: 1,
+                    TWO: 0,
+                  }}
+                />
+              </Canvas>
+            </Suspense>
+          </HeroCadErrorBoundary>
 
           <div className="absolute top-12 right-3.5 z-20 pointer-events-none hidden sm:block">
             <span className="px-2 py-0.5 rounded border border-slate-300 dark:border-neutral-700 bg-white/80 dark:bg-[#181818]/80 text-[9px] font-mono-code font-bold uppercase text-slate-600 dark:text-neutral-300">

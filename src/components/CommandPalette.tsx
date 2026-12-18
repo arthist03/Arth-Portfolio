@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
@@ -42,6 +42,13 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [query, setQuery] = useState('');
   const [copied, setCopied] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -151,9 +158,14 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
         keywords: 'copy email gmail contact address',
         icon: 'copy',
         action: () => {
-          navigator.clipboard?.writeText('arthpk09@gmail.com');
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 1800);
+          navigator.clipboard
+            ?.writeText('arthpk09@gmail.com')
+            .then(() => {
+              setCopied(true);
+              if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+              copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
+            })
+            .catch(() => undefined);
         },
       },
       {
