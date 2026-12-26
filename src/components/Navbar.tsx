@@ -44,7 +44,7 @@ const Navbar: React.FC<NavbarProps> = ({
     <>
       <nav
         aria-label="Primary navigation"
-        className={`fixed top-3 sm:top-4 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-6xl rounded-xl border-[3px] border-slate-900 dark:border-neutral-300 backdrop-blur-md transition-[box-shadow,background-color] duration-300 py-2 sm:py-2.5 px-3 sm:px-6 ${
+        className={`fixed top-3 sm:top-4 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-6xl rounded-xl border-[3px] border-slate-900 dark:border-neutral-300 backdrop-blur-md transition-[box-shadow,background-color] duration-300 py-2 sm:py-2.5 px-3 sm:px-4 xl:px-6 ${
           isScrolled
             ? 'bg-white/95 dark:bg-[#1f1f1f]/95 shadow-[4px_4px_0px_0px_#0f172a] dark:shadow-[4px_4px_0px_0px_#000000]'
             : 'bg-white/90 dark:bg-[#1f1f1f]/90 shadow-[6px_6px_0px_0px_#0f172a] dark:shadow-[6px_6px_0px_0px_#000000]'
@@ -62,19 +62,19 @@ const Navbar: React.FC<NavbarProps> = ({
               alt="Arth Kadiya"
               className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover border-2 border-slate-900 dark:border-neutral-300 shrink-0"
             />
-            <span className="hidden min-[360px]:inline font-display font-bold text-xs sm:text-base tracking-wide text-slate-900 dark:text-white uppercase truncate">
+            <span className="hidden min-[410px]:inline font-display font-bold text-xs sm:text-base tracking-wide text-slate-900 dark:text-white uppercase truncate">
               Arth Kadiya
             </span>
           </button>
 
           {/* Desktop Links & Utilities */}
-          <div className="hidden md:flex items-center gap-1">
+          <div className="hidden lg:flex items-center gap-1 xl:gap-1.5">
             {navItems.map((item) => (
               <button
                 key={item}
                 type="button"
                 onClick={() => scrollToSection(item)}
-                className="text-slate-900 dark:text-neutral-100 hover:bg-amber-200 hover:text-slate-900 dark:hover:bg-amber-400 dark:hover:text-slate-950 px-2.5 py-1.5 text-[11px] font-mono-code font-bold uppercase tracking-wider whitespace-nowrap transition-colors duration-200 border-2 border-transparent hover:border-slate-900 rounded-lg"
+                className="text-slate-900 dark:text-neutral-100 hover:bg-amber-200 hover:text-slate-900 dark:hover:bg-amber-400 dark:hover:text-slate-950 px-1.5 xl:px-2.5 py-1.5 text-[11px] font-mono-code font-bold uppercase tracking-wider whitespace-nowrap transition-colors duration-200 border-2 border-transparent hover:border-slate-900 rounded-lg"
               >
                 {item}
               </button>
@@ -84,7 +84,7 @@ const Navbar: React.FC<NavbarProps> = ({
               href="/resume.html"
               target="_blank"
               rel="noopener noreferrer"
-              className="ml-1 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border-2 border-slate-900 dark:border-neutral-300 bg-amber-200 dark:bg-amber-400 text-slate-900 text-[11px] font-mono-code font-bold uppercase whitespace-nowrap shadow-[2px_2px_0px_0px_#0f172a] hover:bg-amber-300 transition-transform active:scale-[0.98]"
+              className="ml-0.5 xl:ml-1 inline-flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg border-2 border-slate-900 dark:border-neutral-300 bg-amber-200 dark:bg-amber-400 text-slate-900 text-[11px] font-mono-code font-bold uppercase whitespace-nowrap shadow-[2px_2px_0px_0px_#0f172a] hover:bg-amber-300 transition-transform active:scale-[0.98]"
             >
               <FileText className="w-3.5 h-3.5 shrink-0" />
               <span>Resume</span>
@@ -94,10 +94,11 @@ const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={onOpenWorld}
-                className="ml-1 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border-2 border-slate-900 dark:border-white bg-red-600 text-white text-[11px] font-mono-code font-bold uppercase whitespace-nowrap shadow-[2px_2px_0px_0px_#0f172a] hover:bg-red-700 transition-transform active:scale-[0.98]"
+                className="ml-0.5 xl:ml-1 inline-flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg border-2 border-slate-900 dark:border-white bg-red-600 text-white text-[11px] font-mono-code font-bold uppercase whitespace-nowrap shadow-[2px_2px_0px_0px_#0f172a] hover:bg-red-700 transition-transform active:scale-[0.98]"
               >
-                <Compass className="w-3.5 h-3.5" />
-                <span>{worldLabel}</span>
+                <Compass className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden xl:inline">{worldLabel}</span>
+                <span className="xl:hidden">3D</span>
               </button>
             )}
 
@@ -105,10 +106,10 @@ const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={onOpenCommandPalette}
               aria-label="Open command palette"
-              className="ml-1 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border-2 border-slate-900 dark:border-neutral-400 bg-slate-50 dark:bg-[#272727] text-slate-800 dark:text-neutral-200 text-[11px] font-mono-code font-bold whitespace-nowrap hover:bg-slate-100 dark:hover:bg-[#313131] transition-transform active:scale-95"
+              className="ml-0.5 xl:ml-1 inline-flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg border-2 border-slate-900 dark:border-neutral-400 bg-slate-50 dark:bg-[#272727] text-slate-800 dark:text-neutral-200 text-[11px] font-mono-code font-bold whitespace-nowrap hover:bg-slate-100 dark:hover:bg-[#313131] transition-transform active:scale-95"
             >
               <Search className="w-3.5 h-3.5" />
-              <span>Ctrl K</span>
+              <span className="hidden xl:inline">Ctrl K</span>
             </button>
 
             <button
@@ -121,8 +122,8 @@ const Navbar: React.FC<NavbarProps> = ({
             </button>
           </div>
 
-          {/* Mobile Controls */}
-          <div className="md:hidden flex items-center gap-1.5">
+          {/* Mobile & Tablet Controls */}
+          <div className="lg:hidden flex items-center gap-1.5">
             <a
               href="/resume.html"
               target="_blank"
@@ -180,7 +181,7 @@ const Navbar: React.FC<NavbarProps> = ({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-40 md:hidden"
+              className="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-40 lg:hidden"
               onClick={() => setIsMobileMenuOpen(false)}
             />
             <motion.div
@@ -188,7 +189,7 @@ const Navbar: React.FC<NavbarProps> = ({
               animate={{ opacity: 1, y: 0, x: '-50%' }}
               exit={{ opacity: 0, y: -16, x: '-50%' }}
               transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-              className="fixed top-20 left-1/2 z-50 w-[94%] max-w-sm rounded-xl bg-white dark:bg-[#1f1f1f] border-[3px] border-slate-900 dark:border-neutral-300 shadow-[6px_6px_0px_0px_#0f172a] dark:shadow-[6px_6px_0px_0px_#000000] p-3 md:hidden"
+              className="fixed top-20 left-1/2 z-50 w-[94%] max-w-sm rounded-xl bg-white dark:bg-[#1f1f1f] border-[3px] border-slate-900 dark:border-neutral-300 shadow-[6px_6px_0px_0px_#0f172a] dark:shadow-[6px_6px_0px_0px_#000000] p-3 lg:hidden"
             >
               <div className="flex flex-col space-y-1">
                 <a

@@ -5,6 +5,8 @@ export type AKLoaderPhase = 'enter_slam' | 'holding' | 'exit_right';
 export interface RoboticsF1LoaderProps {
   /** Real boot lifecycle stage driven strictly by actual site/3D load completion */
   phase: AKLoaderPhase;
+  showSkipAction?: boolean;
+  onSkipToQuickView?: () => void;
 }
 
 /** Clean watermark-free vector recreation of the AK · ARTH KADIYA split-band emblem */
@@ -48,7 +50,11 @@ export const AKBrandEmblem: React.FC<{ className?: string }> = ({ className = 'w
   </svg>
 );
 
-export const RoboticsF1Loader: React.FC<RoboticsF1LoaderProps> = ({ phase }) => {
+export const RoboticsF1Loader: React.FC<RoboticsF1LoaderProps> = ({
+  phase,
+  showSkipAction = false,
+  onSkipToQuickView,
+}) => {
   const animClass =
     phase === 'exit_right'
       ? 'ak-anim-exit'
@@ -61,7 +67,7 @@ export const RoboticsF1Loader: React.FC<RoboticsF1LoaderProps> = ({ phase }) => 
       role="status"
       aria-live="polite"
       aria-label="Loading Arth Kadiya portfolio"
-      className={`fixed inset-0 z-[120] bg-[#07090d] flex items-center justify-center p-6 select-none overflow-hidden ${
+      className={`fixed inset-0 z-[120] bg-[#07090d] flex flex-col items-center justify-center p-6 select-none overflow-hidden ${
         phase === 'exit_right' ? 'ak-curtain-exit pointer-events-none' : ''
       }`}
     >
@@ -93,6 +99,26 @@ export const RoboticsF1Loader: React.FC<RoboticsF1LoaderProps> = ({ phase }) => 
             <AKBrandEmblem className="w-full h-full" />
           </div>
         </div>
+      </div>
+
+      {/* Subtle status & instant 2D Quick View bypass when 3D streaming takes longer */}
+      <div className="mt-7 flex flex-col items-center gap-3 min-h-[56px]">
+        <div className="w-40 h-1 rounded-full bg-white/10 overflow-hidden">
+          <div className="h-full w-1/2 rounded-full bg-[#f39a54] animate-pulse" />
+        </div>
+        {showSkipAction && onSkipToQuickView && phase !== 'exit_right' ? (
+          <button
+            type="button"
+            onClick={onSkipToQuickView}
+            className="px-3.5 py-1.5 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-neutral-200 font-mono-code text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap transition-transform active:scale-[0.98]"
+          >
+            Open Quick View &rarr;
+          </button>
+        ) : (
+          <span className="text-[11px] font-mono-code font-medium uppercase tracking-widest text-neutral-400">
+            Initializing 3D Circuit
+          </span>
+        )}
       </div>
     </div>
   );

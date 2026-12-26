@@ -10,6 +10,8 @@ const Contact = () => {
   const copyTimerRef = useRef<number | null>(null);
   const [emailCopied, setEmailCopied] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [emailHint, setEmailHint] = useState("");
+  const [messageLen, setMessageLen] = useState(0);
 
   useEffect(() => {
     return () => {
@@ -68,6 +70,8 @@ const Contact = () => {
         type: "success",
         message: "Message sent successfully! I'll get back to you soon.",
       });
+      setMessageLen(0);
+      setEmailHint("");
       formRef.current.reset();
     } catch {
       setSubmitStatus({
@@ -226,24 +230,46 @@ const Contact = () => {
                   name="user_email"
                   placeholder="name@example.com"
                   maxLength={254}
+                  onBlur={(e) => {
+                    const val = e.currentTarget.value.trim();
+                    setEmailHint(
+                      val && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val)
+                        ? "Please enter a valid email address (e.g. name@domain.com)."
+                        : ""
+                    );
+                  }}
+                  onChange={() => {
+                    if (emailHint) setEmailHint("");
+                  }}
                   className="w-full px-4 py-3 rounded-lg border-[3px] border-slate-900 dark:border-neutral-300 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 bg-white dark:bg-[#181818] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-neutral-500 shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#000000] focus:translate-x-[1px] focus:translate-y-[1px] focus:shadow-[1.5px_1.5px_0px_0px_#0f172a] dark:focus:shadow-[1.5px_1.5px_0px_0px_#000000]"
                   required
                 />
+                {emailHint && (
+                  <p className="mt-1.5 text-[11px] font-mono-code font-semibold text-red-600 dark:text-red-400">
+                    {emailHint}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label
-                  htmlFor="message"
-                  className="block text-xs font-mono-code font-bold uppercase tracking-wider text-slate-600 dark:text-neutral-300 mb-2"
-                >
-                  [Message]
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <label
+                    htmlFor="message"
+                    className="block text-xs font-mono-code font-bold uppercase tracking-wider text-slate-600 dark:text-neutral-300"
+                  >
+                    [Message]
+                  </label>
+                  <span className="text-[11px] font-mono-code text-slate-500 dark:text-neutral-400 tabular-nums">
+                    {messageLen} / 2000
+                  </span>
+                </div>
                 <textarea
                   id="message"
                   name="message"
                   rows={4}
                   placeholder="Let me know what you'd like to collaborate on..."
                   maxLength={2000}
+                  onChange={(e) => setMessageLen(e.currentTarget.value.length)}
                   className="w-full px-4 py-3 rounded-lg border-[3px] border-slate-900 dark:border-neutral-300 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 bg-white dark:bg-[#181818] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-neutral-500 shadow-[3px_3px_0px_0px_#0f172a] dark:shadow-[3px_3px_0px_0px_#000000] focus:translate-x-[1px] focus:translate-y-[1px] focus:shadow-[1.5px_1.5px_0px_0px_#0f172a] dark:focus:shadow-[1.5px_1.5px_0px_0px_#000000]"
                   required
                 />

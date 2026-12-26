@@ -30,9 +30,20 @@ import {
   Rewind,
   Camera,
   FileText,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { ProjectItem } from '../data/projects';
 import { getDeviceProfile } from '../utils/deviceTier';
+import {
+  disposeTelemetryAudio,
+  playDockChime,
+  playUiTick,
+  playVictoryChime,
+  setTelemetryAudioEnabled,
+  triggerHaptic,
+  updateEngineHum,
+} from '../utils/telemetryAudio';
 import {
   IndiaAtmosphere,
   IndiaDayPhase,
@@ -76,6 +87,7 @@ export interface MedTechRoverWorldProps {
   onSceneReady?: () => void;
   onReplayBoot?: () => void;
   onOpenQuickView?: (sectionId?: StationId) => void;
+  targetStationRequest?: { id: StationId; seq: number } | null;
 }
 
 type SubmitSequencePhase =
@@ -549,7 +561,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
               const err =
                 forwardArc <= 0.02 || forwardArc >= 0.985 ? rawShortest : forwardArc;
               const distMeters = Math.abs(err) * curveLength;
-              const justCrossed = forwardArc >= 0.996 && forwardArc <= 0.9999;
+              const justCrossed = forwardArc >= 0.992 && forwardArc <= 0.9999;
 
               if ((distMeters < 0.22 && currentSpeedAbs < 0.85) || justCrossed) {
                 if (justCrossed) {
@@ -1476,6 +1488,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   onSceneReady,
   onReplayBoot,
   onOpenQuickView,
+  targetStationRequest = null,
 }) => {
   const profile = useMemo(() => getDeviceProfile(), []);
   const journeyCurve = useMemo(() => createJourneyCurve(), []);
@@ -1494,6 +1507,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   const [cameraMode, setCameraMode] = useState<CameraAngleId>('chase');
   const [cameraMenuOpen, setCameraMenuOpen] = useState<boolean>(false);
   const cameraMenuRef = useRef<HTMLDivElement | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
   const [showTour, setShowTour] = useState<boolean>(false);
   const [systemTime, setSystemTime] = useState(() => getSystemTimeSnapshot());
   const [indiaWeather, setIndiaWeather] = useState<IndiaWeatherState>(() =>
@@ -1532,6 +1546,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     return () => {
       glCleanupRef.current?.();
       glCleanupRef.current = null;
+      disposeTelemetryAudio();
     };
   }, []);
 
@@ -1757,19 +1772,12 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   const handleStationChange = useCallback((stationId: StationId | null) => {
     setActiveStationId(stationId);
     if (stationId) {
+      playDockChime();
       const navAct = (
         navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } }
       ).userActivation;
-      if (
-        navAct?.hasBeenActive &&
-        typeof navigator !== 'undefined' &&
-        typeof navigator.vibrate === 'function'
-      ) {
-        try {
-          navigator.vibrate(8);
-        } catch {
-          // Ignore vibration restriction
-        }
+      if (navAct?.hasBeenActive) {
+        triggerHaptic(8);
       }
       setLeftTvMinimized(false);
       setMobileSheetMinimized(false);
@@ -1845,6 +1853,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         clearVictoryTimers();
         setVictory((v) => (v.phase !== 'idle' ? { phase: 'idle', senderName: '' } : v));
       }
+      playUiTick();
       setSectorMenuOpen(false);
       setCameraMenuOpen(false);
       setTimeMenuOpen(false);
@@ -1855,6 +1864,18 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     },
     [activeStationId, clearVictoryTimers]
   );
+
+  // Sync target circuit station strictly ONCE per new request when returning from Quick View or deep-linking
+  const lastHandledTargetSeqRef = useRef<number>(0);
+  useEffect(() => {
+    if (!isOpen || !targetStationRequest) return;
+    if (targetStationRequest.seq === lastHandledTargetSeqRef.current) return;
+    lastHandledTargetSeqRef.current = targetStationRequest.seq;
+    const matched = STATIONS.find((s) => s.id === targetStationRequest.id);
+    if (!matched) return;
+    if (activeStationId === matched.id && telemetry.isDocked) return;
+    goToStation(matched);
+  }, [isOpen, targetStationRequest, activeStationId, telemetry.isDocked, goToStation]);
 
   const resolveCurrentSection = useCallback((): StationId => {
     if (activeStationId) return activeStationId;
@@ -1938,6 +1959,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       activeStationId === 'about' &&
       telemetry.isDocked
     ) {
+      playVictoryChime();
       setVictory((v) =>
         v.phase === 'driving' ? { phase: 'celebrating', senderName: v.senderName } : v
       );
@@ -1999,7 +2021,23 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
     return () => window.clearTimeout(id);
   }, [victory.phase, handleReset]);
 
+  // Keep procedural Web Audio hum smoothly scaled to live F1 car speed when opted in
+  useEffect(() => {
+    updateEngineHum(telemetry.speedKmh, soundEnabled && isOpen && !isModalOpen);
+  }, [telemetry.speedKmh, soundEnabled, isOpen, isModalOpen]);
+
+  const handleToggleSound = useCallback(() => {
+    setSoundEnabled((prev) => setTelemetryAudioEnabled(!prev));
+  }, []);
+
   const touchSwipeYRef = useRef<number | null>(null);
+  const dockedScrollGuardRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!telemetry.isDocked) {
+      dockedScrollGuardRef.current = 0;
+    }
+  }, [telemetry.isDocked]);
 
   const handleWheel = useCallback(
     (e: React.WheelEvent<HTMLDivElement>) => {
@@ -2008,6 +2046,14 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       if (target.closest('[data-tv-console], [role="menu"]')) return;
       const rawDelta = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
       if (Math.abs(rawDelta) < 2) return;
+
+      // Require deliberate scroll impulse (~48px cumulative) when parked at a station so accidental wheel nudges don't dismiss the reader panel
+      if (telemetry.isDocked && telemetry.speedKmh < 2) {
+        dockedScrollGuardRef.current += rawDelta;
+        if (Math.abs(dockedScrollGuardRef.current) < 48) return;
+        dockedScrollGuardRef.current = 0;
+      }
+
       const clampedPx = THREE.MathUtils.clamp(rawDelta, -90, 90);
       wheelDeltaRef.current = THREE.MathUtils.clamp(
         wheelDeltaRef.current + (clampedPx / 90) * 0.011,
@@ -2015,7 +2061,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         0.12
       );
     },
-    [isModalOpen, isExpanded, cameraMode]
+    [isModalOpen, isExpanded, cameraMode, telemetry.isDocked, telemetry.speedKmh]
   );
 
   const handleTouchStart = useCallback(
@@ -2725,12 +2771,28 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
 
           <button
             type="button"
+            onClick={handleToggleSound}
+            title={soundEnabled ? 'Mute telemetry sound effects' : 'Enable procedural engine & station audio'}
+            aria-label={soundEnabled ? 'Mute audio' : 'Enable audio'}
+            aria-pressed={soundEnabled}
+            style={pillStyle}
+            className={`hidden sm:inline-flex p-2 sm:p-2.5 rounded-2xl backdrop-blur-2xl transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${glassPillCls}`}
+          >
+            {soundEnabled ? (
+              <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
+            ) : (
+              <VolumeX className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${subtleText}`} />
+            )}
+          </button>
+
+          <button
+            type="button"
             data-tour="reset-btn"
             onClick={handleReset}
             title="Restart lap (R)"
             aria-label="Restart lap"
             style={pillStyle}
-            className={`p-2 sm:p-2.5 rounded-2xl backdrop-blur-2xl transition-transform active:scale-[0.98] ${glassPillCls}`}
+            className={`p-2 sm:p-2.5 rounded-2xl backdrop-blur-2xl transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${glassPillCls}`}
           >
             <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
@@ -2857,14 +2919,35 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                   </button>
                 );
               })}
-              <button
-                type="button"
-                onClick={() => handleOpenQuickViewSite()}
-                className="col-span-2 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98]"
-              >
-                <Layers className="w-3.5 h-3.5 shrink-0" />
-                <span>Quick View (2D)</span>
-              </button>
+              <div className="col-span-2 grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleOpenQuickViewSite()}
+                  className="col-span-2 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98]"
+                >
+                  <Layers className="w-3.5 h-3.5 shrink-0" />
+                  <span>Quick View (2D)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleSound}
+                  aria-pressed={soundEnabled}
+                  aria-label={soundEnabled ? 'Mute audio' : 'Enable audio'}
+                  className={`flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98] ${secondaryBtn}`}
+                >
+                  {soundEnabled ? (
+                    <>
+                      <Volume2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span>SFX</span>
+                    </>
+                  ) : (
+                    <>
+                      <VolumeX className="w-3.5 h-3.5 shrink-0" />
+                      <span>Mute</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
@@ -2882,11 +2965,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
             exit={{ opacity: 0, x: -20, scale: 0.98 }}
             transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
             style={sheetStyle}
-            className={`pointer-events-auto fixed left-2.5 lg:left-4 top-[116px] xl:top-20 ${
-              profile.isTouch
-                ? 'max-h-[calc(100dvh-192px)] xl:max-h-[calc(100dvh-156px)]'
-                : 'max-h-[calc(100dvh-140px)] xl:max-h-[calc(100dvh-104px)]'
-            } z-30 w-[360px] lg:w-[390px] xl:w-[430px] max-w-[40vw] rounded-3xl backdrop-blur-2xl flex flex-col overflow-hidden ${revealSheetCls}`}
+            className={`pointer-events-auto fixed left-2.5 lg:left-4 top-[116px] xl:top-20 max-h-[calc(100dvh-196px)] xl:max-h-[calc(100dvh-156px)] z-30 w-[350px] lg:w-[376px] xl:w-[430px] max-w-[40vw] rounded-3xl backdrop-blur-2xl flex flex-col overflow-hidden ${revealSheetCls}`}
           >
             <div
               className={`px-4 py-3 flex items-center justify-between gap-2 border-b shrink-0 ${
@@ -2965,6 +3044,29 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
                 onContactFailure={handleContactFailure}
                 onOpenClassicDirect={(sec) => handleOpenQuickViewSite(sec ?? activeStation.id)}
               />
+            </div>
+
+            <div
+              className={`px-4 py-2.5 flex items-center justify-between gap-2 border-t shrink-0 ${
+                isNight ? 'border-white/15 bg-white/5' : 'border-slate-200 bg-slate-50/90'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setIsExpanded(true)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98] ${secondaryBtn}`}
+              >
+                <Maximize2 className="w-3 h-3" />
+                <span>Full Screen</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => stepStation(1)}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98] ${primaryBtn}`}
+              >
+                <span>Drive to {nextStation.shortLabel}</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
             </div>
           </motion.aside>
         )}
@@ -3200,6 +3302,53 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
               </motion.div>
             )}
         </AnimatePresence>
+
+        {/* Desktop bottom drive pill & subtle keyboard legend */}
+        <div
+          data-nosnippet="true"
+          className="hidden xl:flex pointer-events-auto items-center gap-2"
+        >
+          <div
+            style={pillStyle}
+            className={`flex items-center gap-1.5 p-1.5 rounded-2xl backdrop-blur-2xl ${glassPillCls}`}
+          >
+            <button
+              type="button"
+              onClick={() => stepStation(-1)}
+              aria-label="Previous station"
+              title="Previous station (Arrow Left)"
+              className={`h-9 w-9 rounded-xl flex items-center justify-center transition-transform active:scale-[0.96] ${secondaryBtn}`}
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => stepStation(1)}
+              aria-label={`Drive to ${nextStation.shortLabel}`}
+              className={`h-9 px-4 rounded-xl text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-transform active:scale-[0.98] ${primaryBtn}`}
+            >
+              <span>
+                {telemetry.isDocked
+                  ? `Drive to ${nextStation.shortLabel}`
+                  : telemetry.speedKmh > 6
+                    ? `Driving · Next: ${nextStation.shortLabel}`
+                    : `Drive to ${nextStation.shortLabel}`}
+              </span>
+              <ChevronRight className="w-4 h-4 shrink-0" />
+            </button>
+
+            <span
+              className={`hidden 2xl:inline-flex items-center gap-2 px-2.5 text-[11px] font-mono-code whitespace-nowrap ${subtleText}`}
+            >
+              <span>W/S or Scroll: Drive</span>
+              <span aria-hidden="true">&middot;</span>
+              <span>C: Cam</span>
+              <span aria-hidden="true">&middot;</span>
+              <span>Enter: Full</span>
+            </span>
+          </div>
+        </div>
 
         <div data-nosnippet="true" className="flex xl:hidden pointer-events-auto w-full max-w-md items-center justify-between gap-1.5">
           <button

@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useState, useMemo, useCallback, lazy } from 'react';
+import React, { Suspense, useEffect, useState, useMemo, useCallback, useRef, lazy } from 'react';
 import { motion, useScroll } from 'framer-motion';
 import Education from './Education';
 import Experience from './Experience';
@@ -41,9 +41,11 @@ const Hero3D = lazy(() => import('./Hero3D'));
 export interface ClassicPortfolioViewProps {
   initialSection?: string | null;
   onSelectProject: (project: ProjectItem) => void;
-  onEnter3DWorld?: () => void;
+  onEnter3DWorld?: (currentSectionId?: string) => void;
   isModalOpen?: boolean;
 }
+
+const SECTION_IDS = ['about', 'research', 'education', 'experience', 'projects', 'contact'] as const;
 
 export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
   initialSection = null,
@@ -55,6 +57,33 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
   const [activeFilter, setActiveFilter] = useState<ProjectCategory>('ALL');
   const [activeTech, setActiveTech] = useState<string | null>(null);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const activeSectionRef = useRef<string>(initialSection ?? 'about');
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const elements = SECTION_IDS.map((id) => document.getElementById(id)).filter(
+      (el): el is HTMLElement => el !== null
+    );
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible[0]?.target.id) {
+          activeSectionRef.current = visible[0].target.id;
+        }
+      },
+      { threshold: [0.15, 0.45], rootMargin: '-80px 0px -30% 0px' }
+    );
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
+  const handleEnterWorldSynced = useCallback(() => {
+    onEnter3DWorld?.(activeSectionRef.current);
+  }, [onEnter3DWorld]);
 
   useEffect(() => {
     if (initialSection && initialSection !== 'about') {
@@ -84,12 +113,12 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
         setIsPaletteOpen((prev) => !prev);
       }
       if (e.key === 'Escape' && !isPaletteOpen && !isModalOpen && onEnter3DWorld) {
-        onEnter3DWorld();
+        handleEnterWorldSynced();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isPaletteOpen, isModalOpen, onEnter3DWorld]);
+  }, [isPaletteOpen, isModalOpen, onEnter3DWorld, handleEnterWorldSynced]);
 
   const visibleProjects = useMemo(
     () => getFilteredProjects(activeFilter, activeTech),
@@ -132,7 +161,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
 
       <Navbar
         onOpenCommandPalette={() => setIsPaletteOpen(true)}
-        onOpenWorld={onEnter3DWorld}
+        onOpenWorld={onEnter3DWorld ? handleEnterWorldSynced : undefined}
         worldLabel="Enter 3D World"
       />
 
@@ -171,7 +200,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
             {onEnter3DWorld && (
               <button
                 type="button"
-                onClick={onEnter3DWorld}
+                onClick={handleEnterWorldSynced}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border-[3px] border-slate-900 dark:border-white bg-red-600 hover:bg-red-700 text-white font-mono-code text-xs font-bold uppercase whitespace-nowrap shadow-[4px_4px_0px_0px_#0f172a] dark:shadow-[4px_4px_0px_0px_#000000] transition-transform active:scale-95"
               >
                 <Compass className="w-4 h-4 shrink-0" />
@@ -500,7 +529,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
         <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40">
           <button
             type="button"
-            onClick={onEnter3DWorld}
+            onClick={handleEnterWorldSynced}
             className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border-[3px] border-slate-900 dark:border-white bg-red-600 hover:bg-red-700 text-white font-mono-code text-xs font-bold uppercase whitespace-nowrap shadow-[4px_4px_0px_0px_#0f172a] dark:shadow-[4px_4px_0px_0px_#000000] transition-transform active:scale-95"
           >
             <Compass className="w-4 h-4 shrink-0" />
@@ -514,7 +543,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
         onClose={() => setIsPaletteOpen(false)}
         onSelectProject={onSelectProject}
         onNavigate={navigateToSection}
-        onOpenWorld={onEnter3DWorld}
+        onOpenWorld={onEnter3DWorld ? handleEnterWorldSynced : undefined}
       />
 
       <CursorEffect />

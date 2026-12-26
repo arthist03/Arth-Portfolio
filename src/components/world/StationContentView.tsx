@@ -144,6 +144,8 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
   const [copiedBib, setCopiedBib] = useState(false);
   const [showAbstract, setShowAbstract] = useState(false);
   const [projectCat, setProjectCat] = useState<ProjectCategory>('ALL');
+  const [emailHint, setEmailHint] = useState('');
+  const [messageLen, setMessageLen] = useState(0);
 
   const formRef = useRef<HTMLFormElement>(null);
   const lastSentAtRef = useRef(0);
@@ -235,6 +237,8 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
         type: 'success',
         message: 'Message delivered. P1 finish!',
       });
+      setMessageLen(0);
+      setEmailHint('');
       formRef.current.reset();
       onContactVictory?.(senderName || 'Driver');
     } catch (err: unknown) {
@@ -647,18 +651,36 @@ export const StationContentView: React.FC<StationContentViewProps> = ({
             name="user_email"
             placeholder="Email address"
             maxLength={254}
+            onBlur={(e) => {
+              const val = e.currentTarget.value.trim();
+              setEmailHint(
+                val && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val)
+                  ? 'Enter a valid email (e.g. name@domain.com)'
+                  : ''
+              );
+            }}
+            onChange={() => {
+              if (emailHint) setEmailHint('');
+            }}
             required
             className={`w-full px-3 py-2 rounded-lg text-[12px] outline-none select-text ${inputSurface}`}
           />
         </div>
+        {emailHint && (
+          <p className="text-[11px] font-medium text-red-400">{emailHint}</p>
+        )}
         <textarea
           name="message"
           rows={compact ? 2 : 4}
           placeholder="Write your message..."
           maxLength={2000}
+          onChange={(e) => setMessageLen(e.currentTarget.value.length)}
           required
           className={`w-full px-3 py-2 rounded-lg text-[12px] outline-none resize-none select-text ${inputSurface}`}
         />
+        <div className={`text-right text-[10px] font-mono-code tabular-nums ${subtleText}`}>
+          {messageLen} / 2000
+        </div>
 
         {submitStatus.type && (
           <div

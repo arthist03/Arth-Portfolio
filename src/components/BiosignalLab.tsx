@@ -197,16 +197,36 @@ const BiosignalLab: React.FC = () => {
     mode === 'ecg'
       ? `${bpm} BPM • ${filtered ? 'Filtered' : 'Raw + Noise'}`
       : mode === 'ehg-term'
-      ? 'EHG Term • AR Error: Low'
-      : 'EHG Preterm • AR Error: High';
+      ? 'EHG Term • Predictable AR Residual'
+      : 'EHG Preterm • High Burst AR Residual';
+
+  const residualLabel =
+    mode === 'ecg'
+      ? filtered
+        ? 'SNR +14 dB'
+        : 'Baseline Drift'
+      : mode === 'ehg-term'
+      ? 'σ² Low (0.04)'
+      : 'σ² Elevated (0.31)';
 
   return (
     <div ref={containerRef} className="mt-2 flex flex-col gap-2">
       <div className="relative w-full h-[64px] rounded-lg border-2 border-slate-900 dark:border-neutral-600 bg-white dark:bg-[#181818] overflow-hidden">
         <canvas ref={canvasRef} className="w-full h-full block" />
-        <div className="absolute top-1 left-2 flex items-center gap-1.5 text-[10px] font-mono-code font-bold uppercase text-slate-700 dark:text-neutral-300 pointer-events-none">
-          <Activity className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-          <span>{statusText}</span>
+        <div className="absolute top-1 left-2 right-2 flex items-center justify-between gap-2 text-[10px] font-mono-code font-bold uppercase text-slate-700 dark:text-neutral-300 pointer-events-none">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Activity className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="truncate">{statusText}</span>
+          </div>
+          <span
+            className={`px-1.5 py-0.5 rounded border text-[9px] shrink-0 ${
+              mode === 'ehg-preterm'
+                ? 'border-amber-600 bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300'
+                : 'border-slate-300 bg-slate-100 text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
+            }`}
+          >
+            {residualLabel}
+          </span>
         </div>
       </div>
 

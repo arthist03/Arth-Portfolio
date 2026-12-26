@@ -13,6 +13,12 @@ const CAD_MODES: { id: CadViewMode; label: string }[] = [
   { id: 'xray', label: 'X-Ray' },
 ];
 
+const CAD_ANGLES: { id: 'iso' | 'front' | 'top'; label: string; pos: [number, number, number] }[] = [
+  { id: 'iso', label: 'Iso', pos: [0, 0, 3.6] },
+  { id: 'front', label: 'Front', pos: [2.8, 0.55, 2.3] },
+  { id: 'top', label: 'Top', pos: [0.1, 3.2, 1.5] },
+];
+
 interface HeroCadErrorBoundaryProps {
   onError: () => void;
   children: React.ReactNode;
@@ -82,6 +88,14 @@ const Hero3D: React.FC = () => {
   const handleReset = useCallback(() => {
     controlsRef.current?.reset();
     setMode('solid');
+  }, []);
+
+  const handleCameraPreset = useCallback((pos: [number, number, number]) => {
+    const ctrl = controlsRef.current;
+    if (!ctrl) return;
+    ctrl.object.position.set(pos[0], pos[1], pos[2]);
+    ctrl.target.set(0, 0, 0);
+    ctrl.update();
   }, []);
 
   const canvasConfig = useMemo(
@@ -233,8 +247,21 @@ const Hero3D: React.FC = () => {
           </div>
           <div className="absolute bottom-3.5 left-4 z-20 pointer-events-none">
             <p className="text-[10px] font-mono-code font-bold uppercase text-slate-600 dark:text-neutral-300">
-              // DRAG TO ORBIT · SWITCH SHADER ABOVE
+              // DRAG TO ORBIT
             </p>
+          </div>
+          <div className="hidden sm:flex items-center gap-1 absolute bottom-3 right-3.5 z-20">
+            {CAD_ANGLES.map((angle) => (
+              <button
+                key={angle.id}
+                type="button"
+                onClick={() => handleCameraPreset(angle.pos)}
+                aria-label={`Set camera angle: ${angle.label}`}
+                className="px-2 py-1 text-[10px] font-mono-code font-bold uppercase whitespace-nowrap rounded-md border-2 border-slate-900 dark:border-neutral-600 bg-white/90 dark:bg-[#1f1f1f]/90 text-slate-700 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-[#272727] transition-transform active:scale-95"
+              >
+                {angle.label}
+              </button>
+            ))}
           </div>
         </div>
       )}

@@ -1,22 +1,123 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ExternalLink, CheckCircle2, Layers, AlertTriangle, ArrowRight } from 'lucide-react';
+import {
+  X,
+  ExternalLink,
+  CheckCircle2,
+  Layers,
+  AlertTriangle,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Share2,
+  Check,
+} from 'lucide-react';
 import { ProjectItem } from '../data/projects';
 
 interface ProjectModalProps {
   project: ProjectItem | null;
+  projects?: ProjectItem[];
+  onSelectProject?: (project: ProjectItem) => void;
   onClose: () => void;
 }
 
-const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
+const ProjectModal: React.FC<ProjectModalProps> = ({
+  project,
+  projects = [],
+  onSelectProject,
+  onClose,
+}) => {
+  const modalCardRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const shareTimerRef = useRef<number | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const currentIdx = project ? projects.findIndex((p) => p.id === project.id) : -1;
+  const canNavigate = currentIdx >= 0 && projects.length > 1 && Boolean(onSelectProject);
+
+  const stepProject = (delta: number) => {
+    if (!canNavigate || !onSelectProject) return;
+    const nextIdx = (currentIdx + delta + projects.length) % projects.length;
+    onSelectProject(projects[nextIdx]);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (shareTimerRef.current) window.clearTimeout(shareTimerRef.current);
+    };
+  }, []);
+
   useEffect(() => {
     if (!project) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    setLinkCopied(false);
+
+    const frame = window.requestAnimationFrame(() => {
+      const card = modalCardRef.current;
+      if (!card) return;
+      const focusable = card.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusable.length > 0) focusable[0].focus();
+    });
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key === 'ArrowLeft' && canNavigate && onSelectProject) {
+        e.preventDefault();
+        const prevIdx = (currentIdx - 1 + projects.length) % projects.length;
+        onSelectProject(projects[prevIdx]);
+        return;
+      }
+      if (e.key === 'ArrowRight' && canNavigate && onSelectProject) {
+        e.preventDefault();
+        const nextIdx = (currentIdx + 1) % projects.length;
+        onSelectProject(projects[nextIdx]);
+        return;
+      }
+      if (e.key === 'Tab' && modalCardRef.current) {
+        const focusable = Array.from(
+          modalCardRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
+
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [project, onClose]);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', onKeyDown);
+      previousFocusRef.current?.focus?.();
+    };
+  }, [project, projects, currentIdx, canNavigate, onSelectProject, onClose]);
+
+  const handleCopyShareLink = () => {
+    if (!project || typeof window === 'undefined') return;
+    const shareUrl = `${window.location.origin}${window.location.pathname}#project=${project.id}`;
+    navigator.clipboard
+      ?.writeText(shareUrl)
+      .then(() => {
+        setLinkCopied(true);
+        if (shareTimerRef.current) window.clearTimeout(shareTimerRef.current);
+        shareTimerRef.current = window.setTimeout(() => setLinkCopied(false), 1800);
+      })
+      .catch(() => undefined);
+  };
 
   return (
     <AnimatePresence>
@@ -33,12 +134,13 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
           aria-labelledby="project-modal-title"
         >
           <motion.div
+            ref={modalCardRef}
             initial={{ opacity: 0.92, y: 10, scale: 0.99 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.99 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="neobrutal-card w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-white dark:bg-[#1f1f1f] p-5 sm:p-8"
+            className="neobrutal-card w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-white dark:bg-[#1f1f1f] p-4 sm:p-8"
           >
             <div className="flex items-start justify-between gap-4 mb-4">
               <div>
@@ -169,26 +271,72 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
               </div>
             </div>
 
-            <div className="mt-6 pt-4 border-t-2 border-slate-200 dark:border-neutral-700 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-3 py-2 text-xs font-mono-code font-bold uppercase whitespace-nowrap rounded-lg border-2 border-slate-900 dark:border-neutral-400 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-[#272727] transition-transform active:scale-95"
-              >
-                Close
-              </button>
+            <div className="mt-6 pt-4 border-t-2 border-slate-200 dark:border-neutral-700 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2">
+                {canNavigate && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => stepProject(-1)}
+                      aria-label="Previous project case study"
+                      className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-mono-code font-bold uppercase whitespace-nowrap rounded-lg border-2 border-slate-900 dark:border-neutral-400 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-[#272727] transition-transform active:scale-95"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <span>Prev</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => stepProject(1)}
+                      aria-label="Next project case study"
+                      className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-mono-code font-bold uppercase whitespace-nowrap rounded-lg border-2 border-slate-900 dark:border-neutral-400 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-[#272727] transition-transform active:scale-95"
+                    >
+                      <span>Next</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
 
-              {project.link && (
-                <a
-                  href={project.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono-code font-bold uppercase whitespace-nowrap rounded-lg border-2 border-slate-900 dark:border-white bg-amber-200 dark:bg-amber-400 text-slate-900 shadow-[2px_2px_0px_0px_#0f172a] hover:bg-amber-300 transition-transform active:scale-95"
+                <button
+                  type="button"
+                  onClick={handleCopyShareLink}
+                  aria-label="Copy direct link to project"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-mono-code font-bold uppercase whitespace-nowrap rounded-lg border-2 border-slate-900 dark:border-neutral-400 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-[#272727] transition-transform active:scale-95"
                 >
-                  {project.linkLabel || 'View Repository'}
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              )}
+                  {linkCopied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span>Copied Link</span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Share</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {project.link && (
+                  <a
+                    href={project.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono-code font-bold uppercase whitespace-nowrap rounded-lg border-2 border-slate-900 dark:border-white bg-amber-200 dark:bg-amber-400 text-slate-900 shadow-[2px_2px_0px_0px_#0f172a] hover:bg-amber-300 transition-transform active:scale-95"
+                  >
+                    {project.linkLabel || 'View Repository'}
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-3 py-2 text-xs font-mono-code font-bold uppercase whitespace-nowrap rounded-lg border-2 border-slate-900 dark:border-neutral-400 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-[#272727] transition-transform active:scale-95"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </motion.div>
         </motion.div>
