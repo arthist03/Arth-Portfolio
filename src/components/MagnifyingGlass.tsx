@@ -3,6 +3,7 @@ import { useLoader, useFrame } from '@react-three/fiber';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import * as THREE from 'three';
 import { useTheme } from './themeStore';
+import { createBrushedMetalPbrMaps } from './world/pbrTextures';
 
 export type CadViewMode = 'solid' | 'wireframe' | 'xray';
 
@@ -18,6 +19,7 @@ export const MagnifyingGlass: React.FC<MagnifyingGlassProps> = ({
   const { theme } = useTheme();
   const groupRef = useRef<THREE.Group>(null);
   const rawGeometry = useLoader(STLLoader, '/magfy.stl');
+  const metalPbr = useMemo(() => createBrushedMetalPbrMaps(256, 3, 3, 4), []);
 
   const geometry = useMemo(() => {
     const geo = rawGeometry.clone();
@@ -26,12 +28,19 @@ export const MagnifyingGlass: React.FC<MagnifyingGlassProps> = ({
     return geo;
   }, [rawGeometry]);
 
-  // Free GPU geometry buffers cleanly on unmount (critical on 2 GB RAM devices)
+  // Free GPU geometry & procedural PBR textures cleanly on unmount
   useEffect(() => {
     return () => {
       geometry.dispose();
     };
   }, [geometry]);
+
+  useEffect(() => {
+    return () => {
+      metalPbr.normalMap.dispose();
+      metalPbr.roughnessMap.dispose();
+    };
+  }, [metalPbr]);
 
   useFrame((state) => {
     if (!groupRef.current || reducedMotion) return;
@@ -61,11 +70,16 @@ export const MagnifyingGlass: React.FC<MagnifyingGlassProps> = ({
             depthWrite={false}
           />
         ) : (
-          <meshStandardMaterial
+          <meshPhysicalMaterial
             color={isDark ? '#e2e8f0' : '#475569'}
-            metalness={0.86}
-            roughness={0.24}
-            envMapIntensity={1.2}
+            metalness={0.92}
+            roughness={0.34}
+            roughnessMap={metalPbr.roughnessMap}
+            normalMap={metalPbr.normalMap}
+            normalScale={new THREE.Vector2(0.35, 0.35)}
+            clearcoat={0.35}
+            clearcoatRoughness={0.18}
+            envMapIntensity={1.55}
           />
         )}
       </mesh>
@@ -78,13 +92,16 @@ export const MagnifyingGlass: React.FC<MagnifyingGlassProps> = ({
         ) : (
           <meshPhysicalMaterial
             color={isDark ? '#a5b4fc' : '#bfdbfe'}
-            transmission={mode === 'xray' ? 0.92 : 0.85}
-            opacity={mode === 'xray' ? 0.45 : 0.65}
+            transmission={mode === 'xray' ? 0.92 : 0.88}
+            opacity={mode === 'xray' ? 0.48 : 0.72}
             transparent
-            roughness={0.05}
+            roughness={0.04}
             ior={1.52}
             thickness={0.45}
-            reflectivity={0.85}
+            reflectivity={0.95}
+            clearcoat={1}
+            clearcoatRoughness={0.04}
+            envMapIntensity={1.6}
           />
         )}
       </mesh>

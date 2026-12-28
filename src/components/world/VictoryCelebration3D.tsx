@@ -191,7 +191,13 @@ export const VictoryCelebration3D: React.FC<VictoryCelebration3DProps> = React.m
         </mesh>
         <mesh position={[0, 0.46, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.72, 0.88, 32]} />
-          <meshBasicMaterial color="#facc15" />
+          <meshStandardMaterial
+            color="#facc15"
+            emissive="#facc15"
+            emissiveIntensity={1.45}
+            metalness={0.85}
+            roughness={0.22}
+          />
         </mesh>
 
         {/* Sculpted Golden Grand Prix Championship Trophy */}

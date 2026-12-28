@@ -1,11 +1,22 @@
 import React, { Component, Suspense, useMemo, useEffect, useState, useRef, useCallback } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { OrbitControls, Stars, Float } from '@react-three/drei';
+import {
+  ContactShadows,
+  Environment,
+  Float,
+  Lightformer,
+  MeshReflectorMaterial,
+  OrbitControls,
+  Stars,
+} from '@react-three/drei';
+import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { RotateCcw } from 'lucide-react';
 import { useTheme } from './themeStore';
 import MagnifyingGlass, { CadViewMode } from './MagnifyingGlass';
 import { getDeviceProfile } from '../utils/deviceTier';
+import { createStudioHdriDomeTexture } from './world/pbrTextures';
+import { CinematicColorGrading } from './world/CinematicColorGrading';
 
 const CAD_MODES: { id: CadViewMode; label: string }[] = [
   { id: 'solid', label: 'Solid' },
@@ -58,6 +69,36 @@ const Hero3D: React.FC = () => {
   const [mode, setMode] = useState<CadViewMode>('solid');
   const [cadFailed, setCadFailed] = useState<boolean>(false);
   const canRender3D = profile.webglSupported && !cadFailed;
+  const studioHdriTex = useMemo(
+    () => createStudioHdriDomeTexture(theme === 'dark'),
+    [theme]
+  );
+
+  useEffect(() => {
+    return () => {
+      studioHdriTex.dispose();
+    };
+  }, [studioHdriTex]);
+
+  const heroGradePreset = useMemo(
+    () => ({
+      contrast: theme === 'dark' ? 1.08 : 1.04,
+      saturation: theme === 'dark' ? 1.12 : 1.06,
+      exposure: theme === 'dark' ? 1.04 : 1.0,
+      vignette: theme === 'dark' ? 0.2 : 0.1,
+      shadowTint: (theme === 'dark' ? [0.94, 0.96, 1.06] : [0.98, 0.99, 1.02]) as [
+        number,
+        number,
+        number,
+      ],
+      highlightTint: (theme === 'dark' ? [1.04, 1.02, 1.0] : [1.02, 1.01, 0.99]) as [
+        number,
+        number,
+        number,
+      ],
+    }),
+    [theme]
+  );
   const [isInView, setIsInView] = useState<boolean>(true);
   const [isTabVisible, setIsTabVisible] = useState<boolean>(
     typeof document !== 'undefined' ? !document.hidden : true
@@ -104,6 +145,8 @@ const Hero3D: React.FC = () => {
       gl: {
         antialias: profile.tier !== 'low',
         alpha: true,
+        toneMapping: THREE.ACESFilmicToneMapping,
+        toneMappingExposure: 1.08,
         powerPreference: profile.tier === 'low' ? ('low-power' as const) : ('high-performance' as const),
         stencil: false,
         depth: true,
@@ -176,6 +219,7 @@ const Hero3D: React.FC = () => {
             <Suspense fallback={<Hero3DSkeleton />}>
               <Canvas
                 {...canvasConfig}
+                shadows={profile.tier !== 'low' ? 'soft' : false}
                 frameloop={shouldRenderLoop ? 'always' : 'demand'}
                 style={{ touchAction: 'pan-y' }}
                 onCreated={({ gl }) => {
@@ -187,19 +231,58 @@ const Hero3D: React.FC = () => {
                   el.addEventListener('webglcontextlost', onLost, { once: true });
                 }}
               >
-                <ambientLight intensity={theme === 'dark' ? 0.75 : 1.0} />
+                <ambientLight intensity={theme === 'dark' ? 0.48 : 0.68} />
+                <Environment
+                  key={theme}
+                  resolution={profile.tier === 'high' ? 128 : 64}
+                  frames={1}
+                  environmentIntensity={theme === 'dark' ? 1.2 : 1.05}
+                >
+                  <mesh scale={30}>
+                    <sphereGeometry args={[1, 24, 12]} />
+                    <meshBasicMaterial map={studioHdriTex} side={THREE.BackSide} />
+                  </mesh>
+                  <Lightformer
+                    form="rect"
+                    intensity={theme === 'dark' ? 4.2 : 3.2}
+                    color="#ffffff"
+                    position={[0, 10, 4]}
+                    rotation={[Math.PI / 2, 0, 0]}
+                    scale={[16, 16, 1]}
+                  />
+                  <Lightformer
+                    form="rect"
+                    intensity={2.4}
+                    color={theme === 'dark' ? '#e0e7ff' : '#fef3c7'}
+                    position={[-8, 3, 6]}
+                    rotation={[0, Math.PI / 3, 0]}
+                    scale={[10, 6, 1]}
+                  />
+                  <Lightformer
+                    form="rect"
+                    intensity={2.0}
+                    color={theme === 'dark' ? '#818cf8' : '#bae6fd'}
+                    position={[8, -2, -5]}
+                    rotation={[0, -Math.PI / 3, 0]}
+                    scale={[10, 6, 1]}
+                  />
+                </Environment>
                 <directionalLight
                   position={[5, 8, 5]}
-                  intensity={theme === 'dark' ? 1.35 : 1.75}
+                  intensity={theme === 'dark' ? 1.45 : 1.85}
                   color={theme === 'dark' ? '#c7d2fe' : '#ffffff'}
-                  castShadow={profile.tier === 'high'}
+                  castShadow={profile.tier !== 'low'}
+                  shadow-mapSize-width={profile.tier === 'high' ? 1024 : 512}
+                  shadow-mapSize-height={profile.tier === 'high' ? 1024 : 512}
+                  shadow-radius={5}
+                  shadow-normalBias={0.02}
                 />
                 <pointLight
                   position={[-6, -6, -3]}
-                  intensity={0.6}
+                  intensity={0.65}
                   color={theme === 'dark' ? '#818cf8' : '#38bdf8'}
                 />
-                <pointLight position={[3, 3, 4]} intensity={0.75} color="#ffffff" />
+                <pointLight position={[3, 3, 4]} intensity={0.85} color="#ffffff" />
 
                 {profile.starCount > 0 && (
                   <Stars
@@ -220,6 +303,43 @@ const Hero3D: React.FC = () => {
                 >
                   <MagnifyingGlass mode={mode} reducedMotion={profile.reducedMotion} />
                 </Float>
+
+                {/* Studio Soft Ground Contact Shadow + Planar Reflection Stage */}
+                {profile.tier !== 'low' && (
+                  <>
+                    <ContactShadows
+                      position={[0, -0.82, 0]}
+                      opacity={theme === 'dark' ? 0.52 : 0.36}
+                      scale={5.2}
+                      blur={2.4}
+                      far={2.4}
+                      resolution={256}
+                      frames={profile.reducedMotion ? 1 : 24}
+                    />
+                    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.835, 0]} receiveShadow>
+                      <circleGeometry args={[2.1, 48]} />
+                      <MeshReflectorMaterial
+                        blur={[260, 90]}
+                        resolution={profile.tier === 'high' ? 512 : 256}
+                        mixBlur={1}
+                        mixStrength={theme === 'dark' ? 1.5 : 0.85}
+                        roughness={0.32}
+                        depthScale={0.8}
+                        minDepthThreshold={0.4}
+                        maxDepthThreshold={1.4}
+                        color={theme === 'dark' ? '#13161d' : '#eef2f6'}
+                        metalness={0.45}
+                        mirror={0.45}
+                        transparent
+                        opacity={theme === 'dark' ? 0.55 : 0.35}
+                      />
+                    </mesh>
+                  </>
+                )}
+
+                {profile.tier !== 'low' && (
+                  <CinematicColorGrading preset={heroGradePreset} enabled />
+                )}
 
                 <OrbitControls
                   ref={controlsRef}

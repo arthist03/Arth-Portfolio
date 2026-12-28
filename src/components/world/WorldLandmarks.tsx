@@ -1,6 +1,6 @@
 import React, { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { useGLTF } from '@react-three/drei';
+import { MeshReflectorMaterial, useGLTF } from '@react-three/drei';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import * as THREE from 'three';
 import { getDeviceProfile } from '../../utils/deviceTier';
@@ -10,7 +10,10 @@ import {
   createGroundTopicTexture,
 } from './canvasTextures';
 import {
-  createFiaKerbTexture,
+  createArchitecturalConcretePbrMaps,
+  createBrushedMetalPbrMaps,
+  createCarbonFiberPbrMaps,
+  createFiaKerbMaps,
   createHighwayAsphaltTexture,
   createTerrainMaps,
 } from './pbrTextures';
@@ -194,7 +197,12 @@ const TracksideFloodLamp: React.FC<{
         <>
           <mesh position={[0, 4.44, 0.56]} rotation={[Math.PI / 2, 0, 0]}>
             <planeGeometry args={[0.38, 0.62]} />
-            <meshBasicMaterial color="#fffbeb" />
+            <meshStandardMaterial
+              color="#fffbeb"
+              emissive="#fffbeb"
+              emissiveIntensity={2.8}
+              roughness={0.2}
+            />
           </mesh>
           {hasLight && (
             <>
@@ -238,7 +246,13 @@ const StationPlinth: React.FC<{
     </mesh>
     <mesh position={[0, height + 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
       <ringGeometry args={[radius - 0.28, radius - 0.16, 32]} />
-      <meshBasicMaterial color={accentHex} />
+      <meshStandardMaterial
+        color={accentHex}
+        emissive={accentHex}
+        emissiveIntensity={isNight ? 1.85 : 0.75}
+        roughness={0.22}
+        metalness={0.5}
+      />
     </mesh>
     {isNight && (
       <pointLight
@@ -609,12 +623,24 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
     () => createHighwayAsphaltTexture(true, profile.textureSize, profile.textureAnisotropy),
     [profile.textureSize, profile.textureAnisotropy]
   );
-  const kerbTex = useMemo(
-    () => createFiaKerbTexture(false, profile.textureAnisotropy),
+  const kerbMaps = useMemo(
+    () => createFiaKerbMaps(false, profile.textureAnisotropy),
     [profile.textureAnisotropy]
   );
   const terrainMaps = useMemo(
     () => createTerrainMaps(false, profile.textureSize, profile.textureAnisotropy),
+    [profile.textureSize, profile.textureAnisotropy]
+  );
+  const carbonPbr = useMemo(
+    () => createCarbonFiberPbrMaps(profile.textureSize === 256 ? 128 : 256, 4, 4, profile.textureAnisotropy),
+    [profile.textureSize, profile.textureAnisotropy]
+  );
+  const metalPbr = useMemo(
+    () => createBrushedMetalPbrMaps(profile.textureSize === 256 ? 128 : 256, 6, 1, profile.textureAnisotropy),
+    [profile.textureSize, profile.textureAnisotropy]
+  );
+  const concretePbr = useMemo(
+    () => createArchitecturalConcretePbrMaps(profile.textureSize === 256 ? 128 : 256, 8, 8, profile.textureAnisotropy),
     [profile.textureSize, profile.textureAnisotropy]
   );
   const startGridTex = useMemo(() => createStartFinishGridTexture(), []);
@@ -792,14 +818,37 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
     return () => {
       highwayMaps.map.dispose();
       highwayMaps.bumpMap.dispose();
-      kerbTex.dispose();
+      highwayMaps.normalMap.dispose();
+      highwayMaps.roughnessMap.dispose();
+      kerbMaps.map.dispose();
+      kerbMaps.normalMap.dispose();
+      kerbMaps.roughnessMap.dispose();
       terrainMaps.map.dispose();
       terrainMaps.bumpMap.dispose();
+      terrainMaps.normalMap.dispose();
+      terrainMaps.roughnessMap.dispose();
+      carbonPbr.map.dispose();
+      carbonPbr.normalMap.dispose();
+      carbonPbr.roughnessMap.dispose();
+      metalPbr.normalMap.dispose();
+      metalPbr.roughnessMap.dispose();
+      concretePbr.normalMap.dispose();
+      concretePbr.roughnessMap.dispose();
       startGridTex.dispose();
       gantrySignTex.dispose();
       brakeBoardTextures.forEach((t) => t.dispose());
     };
-  }, [highwayMaps, kerbTex, terrainMaps, startGridTex, gantrySignTex, brakeBoardTextures]);
+  }, [
+    highwayMaps,
+    kerbMaps,
+    terrainMaps,
+    carbonPbr,
+    metalPbr,
+    concretePbr,
+    startGridTex,
+    gantrySignTex,
+    brakeBoardTextures,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -813,45 +862,113 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
         <meshStandardMaterial
           vertexColors
           map={terrainMaps.map}
-          bumpMap={terrainMaps.bumpMap}
-          bumpScale={0.12}
+          normalMap={terrainMaps.normalMap}
+          normalScale={new THREE.Vector2(0.55, 0.55)}
+          roughnessMap={terrainMaps.roughnessMap}
           roughness={0.96}
           metalness={0}
-          envMapIntensity={isNight ? 0.12 : 0.85}
+          envMapIntensity={isNight ? 0.14 : 0.85}
         />
       </mesh>
 
       <mesh geometry={roadBundle.shoulderGeo} receiveShadow>
         <meshStandardMaterial
           color={isNight ? '#161e2b' : '#64748b'}
-          roughness={0.88}
-          envMapIntensity={isNight ? 0.2 : 0.75}
+          normalMap={concretePbr.normalMap}
+          normalScale={new THREE.Vector2(0.45, 0.45)}
+          roughnessMap={concretePbr.roughnessMap}
+          roughness={0.9}
+          metalness={0.05}
+          envMapIntensity={isNight ? 0.22 : 0.78}
         />
       </mesh>
 
       <mesh geometry={roadBundle.kerbLeftGeo} receiveShadow>
-        <meshStandardMaterial map={kerbTex} roughness={0.62} envMapIntensity={isNight ? 0.35 : 0.85} />
+        <meshStandardMaterial
+          map={kerbMaps.map}
+          normalMap={kerbMaps.normalMap}
+          normalScale={new THREE.Vector2(0.6, 0.6)}
+          roughnessMap={kerbMaps.roughnessMap}
+          roughness={0.68}
+          metalness={0.04}
+          envMapIntensity={isNight ? 0.35 : 0.85}
+        />
       </mesh>
       <mesh geometry={roadBundle.kerbRightGeo} receiveShadow>
-        <meshStandardMaterial map={kerbTex} roughness={0.62} envMapIntensity={isNight ? 0.35 : 0.85} />
-      </mesh>
-
-      <mesh geometry={roadBundle.asphaltGeo} receiveShadow>
         <meshStandardMaterial
-          map={highwayMaps.map}
-          bumpMap={highwayMaps.bumpMap}
-          bumpScale={0.03}
-          roughness={wetRoad ? 0.14 : isNight ? 0.25 : 0.44}
-          metalness={wetRoad ? 0.42 : isNight ? 0.24 : 0.08}
-          envMapIntensity={wetRoad ? (isNight ? 0.65 : 1.05) : isNight ? 0.32 : 0.9}
+          map={kerbMaps.map}
+          normalMap={kerbMaps.normalMap}
+          normalScale={new THREE.Vector2(0.6, 0.6)}
+          roughnessMap={kerbMaps.roughnessMap}
+          roughness={0.68}
+          metalness={0.04}
+          envMapIntensity={isNight ? 0.35 : 0.85}
         />
       </mesh>
 
+      <mesh geometry={roadBundle.asphaltGeo} receiveShadow>
+        <meshPhysicalMaterial
+          map={highwayMaps.map}
+          normalMap={highwayMaps.normalMap}
+          normalScale={new THREE.Vector2(wetRoad ? 0.35 : 0.75, wetRoad ? 0.35 : 0.75)}
+          roughnessMap={highwayMaps.roughnessMap}
+          roughness={wetRoad ? 0.24 : isNight ? 0.56 : 0.78}
+          metalness={wetRoad ? 0.34 : isNight ? 0.16 : 0.06}
+          clearcoat={wetRoad ? 0.72 : 0}
+          clearcoatRoughness={wetRoad ? 0.14 : 0.5}
+          envMapIntensity={wetRoad ? (isNight ? 0.78 : 1.15) : isNight ? 0.38 : 0.92}
+        />
+      </mesh>
+
+      {/* Real-time Planar Reflection along flat Start/Finish straightaway (y = 0) */}
+      {profile.tier !== 'low' && (
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, 0.052, -16]}
+          receiveShadow
+        >
+          <planeGeometry args={[6.1, 118]} />
+          <MeshReflectorMaterial
+            blur={[280, 90]}
+            resolution={profile.tier === 'high' ? 512 : 256}
+            mixBlur={1.0}
+            mixStrength={wetRoad ? 1.9 : isNight ? 1.35 : 0.75}
+            roughness={wetRoad ? 0.12 : 0.36}
+            depthScale={0.45}
+            minDepthThreshold={0.4}
+            maxDepthThreshold={1.4}
+            color={isNight ? '#11161f' : '#262b35'}
+            metalness={wetRoad ? 0.45 : 0.25}
+            mirror={wetRoad ? 0.72 : isNight ? 0.48 : 0.28}
+            transparent
+            opacity={wetRoad ? 0.52 : isNight ? 0.34 : 0.16}
+            polygonOffset
+            polygonOffsetFactor={-2}
+          />
+        </mesh>
+      )}
+
       <mesh geometry={roadBundle.barrierLeftGeo} castShadow receiveShadow>
-        <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.28} />
+        <meshStandardMaterial
+          color="#cbd5e1"
+          metalness={0.88}
+          roughness={0.34}
+          normalMap={metalPbr.normalMap}
+          normalScale={new THREE.Vector2(0.4, 0.4)}
+          roughnessMap={metalPbr.roughnessMap}
+          envMapIntensity={1.25}
+        />
       </mesh>
       <mesh geometry={roadBundle.barrierRightGeo} castShadow receiveShadow>
-        <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.28} />
+        <meshStandardMaterial
+          color="#cbd5e1"
+          metalness={0.88}
+          roughness={0.34}
+          normalMap={metalPbr.normalMap}
+          normalScale={new THREE.Vector2(0.4, 0.4)}
+          roughnessMap={metalPbr.roughnessMap}
+          envMapIntensity={1.25}
+        />
       </mesh>
       <instancedMesh
         ref={barriersInstancedRef}
@@ -859,7 +976,12 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
         castShadow
       >
         <boxGeometry args={[0.08, 0.6, 0.1]} />
-        <meshStandardMaterial color="#64748b" metalness={0.82} roughness={0.32} />
+        <meshStandardMaterial
+          color="#64748b"
+          metalness={0.84}
+          roughness={0.38}
+          roughnessMap={metalPbr.roughnessMap}
+        />
       </instancedMesh>
 
       {loadSceneryProps && (
@@ -891,12 +1013,23 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
           {[-0.36, 0.36].map((px, pi) => (
             <mesh key={pi} position={[px, 0.55, 0]} castShadow>
               <cylinderGeometry args={[0.04, 0.04, 1.15, 8]} />
-              <meshStandardMaterial color="#475569" metalness={0.85} roughness={0.3} />
+              <meshStandardMaterial
+                color="#475569"
+                metalness={0.85}
+                roughness={0.3}
+                roughnessMap={metalPbr.roughnessMap}
+              />
             </mesh>
           ))}
           <mesh position={[0, 1.25, 0]} castShadow>
             <boxGeometry args={[1.1, 0.82, 0.08]} />
-            <meshStandardMaterial color="#0f172a" roughness={0.35} metalness={0.5} />
+            <meshStandardMaterial
+              map={carbonPbr.map}
+              normalMap={carbonPbr.normalMap}
+              roughnessMap={carbonPbr.roughnessMap}
+              roughness={0.45}
+              metalness={0.4}
+            />
           </mesh>
           <mesh position={[0, 1.25, 0.045]}>
             <planeGeometry args={[1.02, 0.76]} />
@@ -921,18 +1054,38 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
           {[-4.35, 4.35].map((gx, pi) => (
             <mesh key={pi} position={[gx, 2.65, 0]} castShadow>
               <cylinderGeometry args={[0.16, 0.24, 5.3, 12]} />
-              <meshStandardMaterial color="#1e293b" metalness={0.88} roughness={0.22} />
+              <meshStandardMaterial
+                color="#1e293b"
+                metalness={0.88}
+                roughness={0.28}
+                normalMap={metalPbr.normalMap}
+                roughnessMap={metalPbr.roughnessMap}
+              />
             </mesh>
           ))}
           {/* Lower starting-light truss beam */}
           <mesh position={[0, 3.82, 0]} castShadow>
             <boxGeometry args={[9.0, 0.32, 0.38]} />
-            <meshStandardMaterial color="#0f172a" metalness={0.86} roughness={0.26} />
+            <meshPhysicalMaterial
+              map={carbonPbr.map}
+              normalMap={carbonPbr.normalMap}
+              roughnessMap={carbonPbr.roughnessMap}
+              metalness={0.7}
+              roughness={0.34}
+              clearcoat={0.45}
+            />
           </mesh>
           {/* Architectural ARTH KADIYA Overhead Signboard Bridge (front & rear faces) */}
           <mesh position={[0, 4.72, 0]} castShadow>
             <boxGeometry args={[8.55, 1.38, 0.34]} />
-            <meshStandardMaterial color="#0f172a" metalness={0.88} roughness={0.22} />
+            <meshPhysicalMaterial
+              map={carbonPbr.map}
+              normalMap={carbonPbr.normalMap}
+              roughnessMap={carbonPbr.roughnessMap}
+              metalness={0.72}
+              roughness={0.3}
+              clearcoat={0.5}
+            />
           </mesh>
           <mesh position={[0, 4.72, 0.175]}>
             <planeGeometry args={[8.35, 1.28]} />
@@ -966,7 +1119,15 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
             <group position={[st.pos.x, st.pos.y + 0.06, st.pos.z]} rotation={[0, st.yaw, 0]}>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -2.5]}>
                 <planeGeometry args={[2.3, 0.14]} />
-                <meshBasicMaterial color={st.spec.accentHex} transparent opacity={0.88} />
+                <meshStandardMaterial
+                  color={st.spec.accentHex}
+                  emissive={st.spec.accentHex}
+                  emissiveIntensity={isNight ? 1.65 : 0.65}
+                  roughness={0.32}
+                  metalness={0.25}
+                  transparent
+                  opacity={0.92}
+                />
               </mesh>
             </group>
 

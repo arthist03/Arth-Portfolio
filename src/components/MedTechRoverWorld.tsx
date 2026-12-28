@@ -72,6 +72,8 @@ import { CircuitMinimap } from './world/CircuitMinimap';
 import { StationContentView } from './world/StationContentView';
 import { VictoryCelebration3D } from './world/VictoryCelebration3D';
 import { AKBrandEmblem } from './world/RoboticsF1Loader';
+import { CinematicColorGrading } from './world/CinematicColorGrading';
+import { createAtmosphericHdriDomeTexture } from './world/pbrTextures';
 import {
   buildRacingLineSampler,
   createJourneyCurve,
@@ -216,6 +218,7 @@ interface JourneySceneProps {
   loadSceneryProps: boolean;
   lightweightCar: boolean;
   envResolution: number;
+  enableColorGrading: boolean;
   telemetryIntervalSec: number;
   isDesktop: boolean;
   baseFov: number;
@@ -249,6 +252,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
   loadSceneryProps,
   lightweightCar,
   envResolution,
+  enableColorGrading,
   telemetryIntervalSec,
   isDesktop,
   baseFov,
@@ -281,8 +285,64 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
   const carGroupRef = useRef<THREE.Group>(null);
   const bodyChassisRef = useRef<THREE.Group>(null);
   const sunLightRef = useRef<THREE.DirectionalLight>(null);
+  const sunTarget = useMemo(() => new THREE.Object3D(), []);
   const dustMeshRef = useRef<THREE.InstancedMesh>(null);
   const rainMeshRef = useRef<THREE.InstancedMesh>(null);
+
+  const hdriDomeTex = useMemo(
+    () =>
+      createAtmosphericHdriDomeTexture(
+        atmosphere.skyColor,
+        atmosphere.fogColor,
+        atmosphere.hemiGround,
+        atmosphere.lightsOn
+      ),
+    [atmosphere.skyColor, atmosphere.fogColor, atmosphere.hemiGround, atmosphere.lightsOn]
+  );
+
+  useEffect(() => {
+    return () => {
+      hdriDomeTex.dispose();
+    };
+  }, [hdriDomeTex]);
+
+  const sunHdriPos = useMemo<[number, number, number]>(() => {
+    const v = new THREE.Vector3(...atmosphere.sunPos);
+    if (v.lengthSq() < 0.01) return [12, 16, -10];
+    v.normalize().multiplyScalar(22);
+    return [v.x, Math.max(4, v.y), v.z];
+  }, [atmosphere.sunPos]);
+
+  const circuitGradePreset = useMemo(() => {
+    if (atmosphere.lightsOn) {
+      return {
+        contrast: 1.09,
+        saturation: 1.14,
+        exposure: 1.04,
+        vignette: 0.22,
+        shadowTint: [0.9, 0.94, 1.08] as [number, number, number],
+        highlightTint: [1.05, 1.0, 0.94] as [number, number, number],
+      };
+    }
+    if (atmosphere.phase === 'Dawn' || atmosphere.phase === 'Evening') {
+      return {
+        contrast: 1.07,
+        saturation: 1.18,
+        exposure: 1.02,
+        vignette: 0.16,
+        shadowTint: [0.93, 0.94, 1.06] as [number, number, number],
+        highlightTint: [1.08, 1.01, 0.91] as [number, number, number],
+      };
+    }
+    return {
+      contrast: 1.05,
+      saturation: 1.12,
+      exposure: 1.0,
+      vignette: 0.12,
+      shadowTint: [0.96, 0.98, 1.03] as [number, number, number],
+      highlightTint: [1.02, 1.01, 0.98] as [number, number, number],
+    };
+  }, [atmosphere.lightsOn, atmosphere.phase]);
 
   const rainPool = useMemo<RainDrop[]>(
     () =>
@@ -1191,9 +1251,17 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
     prevCamModeRef.current = cameraMode;
 
     if (sunLightRef.current) {
-      sunLightRef.current.position.set(scratchPos.x + 28, scratchPos.y + 34, scratchPos.z - 22);
-      sunLightRef.current.target.position.copy(scratchPos);
-      sunLightRef.current.target.updateMatrixWorld();
+      // Snap shadow camera center onto shadow-map texel grid to prevent shimmering while tracking car around 768m track
+      const texelWorld = 76 / Math.max(512, shadowResolution);
+      const snapX = Math.round(scratchPos.x / texelWorld) * texelWorld;
+      const snapZ = Math.round(scratchPos.z / texelWorld) * texelWorld;
+      sunLightRef.current.position.set(
+        snapX + sunHdriPos[0] * 1.45,
+        scratchPos.y + Math.max(24, sunHdriPos[1] * 1.65),
+        snapZ + sunHdriPos[2] * 1.45
+      );
+      sunTarget.position.set(snapX, scratchPos.y, snapZ);
+      sunTarget.updateMatrixWorld();
     }
 
     if (rainMeshRef.current && atmosphere.rainIntensity > 0) {
@@ -1282,32 +1350,48 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
         </>
       )}
 
-      {/* Stable neutral studio IBL environment guarded so fallback lighting always holds */}
+      {/* Dynamic Equirectangular HDRI Sky Dome + Solar HDR Lightformers */}
       <SceneErrorBoundary fallback={null}>
-        <Environment resolution={envResolution} frames={1}>
+        <Environment
+          key={atmosphere.phase}
+          resolution={envResolution}
+          frames={1}
+          environmentIntensity={atmosphere.lightsOn ? 1.15 : 1.08}
+        >
+          <mesh scale={40}>
+            <sphereGeometry args={[1, 32, 16]} />
+            <meshBasicMaterial map={hdriDomeTex} side={THREE.BackSide} />
+          </mesh>
+          <Lightformer
+            form="circle"
+            intensity={atmosphere.lightsOn ? 3.5 : 11.5}
+            color={atmosphere.sunColor}
+            position={sunHdriPos}
+            scale={[10, 10, 1]}
+          />
           <Lightformer
             form="rect"
-            intensity={1.85}
-            color="#f8fafc"
-            position={[0, 16, 0]}
+            intensity={atmosphere.lightsOn ? 2.4 : 2.1}
+            color={atmosphere.skyColor}
+            position={[0, 18, 0]}
             rotation={[Math.PI / 2, 0, 0]}
-            scale={[40, 40, 1]}
+            scale={[42, 42, 1]}
           />
           <Lightformer
             form="rect"
-            intensity={1.35}
-            color="#fef3c7"
-            position={[-18, 8, 14]}
+            intensity={1.55}
+            color={atmosphere.lightsOn ? '#fde68a' : '#fef3c7'}
+            position={[-20, 6, 14]}
             rotation={[0, Math.PI / 3, 0]}
-            scale={[22, 12, 1]}
+            scale={[24, 10, 1]}
           />
           <Lightformer
             form="rect"
-            intensity={1.25}
-            color="#bae6fd"
-            position={[18, 9, -14]}
+            intensity={1.45}
+            color={atmosphere.lightsOn ? '#7dd3fc' : '#bae6fd'}
+            position={[20, 7, -14]}
             rotation={[0, -Math.PI / 3, 0]}
-            scale={[22, 12, 1]}
+            scale={[24, 10, 1]}
           />
         </Environment>
       </SceneErrorBoundary>
@@ -1316,22 +1400,32 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
       <hemisphereLight
         args={[atmosphere.hemiSky, atmosphere.hemiGround, atmosphere.hemiIntensity]}
       />
+      <primitive object={sunTarget} />
       <directionalLight
         ref={sunLightRef}
+        target={sunTarget}
         position={[28, 34, -22]}
         intensity={atmosphere.sunIntensity}
         color={atmosphere.sunColor}
         castShadow={shadowsEnabled}
         shadow-mapSize-width={shadowResolution}
         shadow-mapSize-height={shadowResolution}
+        shadow-radius={4.5}
         shadow-camera-near={4}
-        shadow-camera-far={120}
+        shadow-camera-far={135}
         shadow-camera-left={-38}
         shadow-camera-right={38}
         shadow-camera-top={38}
         shadow-camera-bottom={-38}
-        shadow-bias={-0.0004}
+        shadow-bias={-0.0003}
+        shadow-normalBias={0.035}
       />
+
+      {enableColorGrading && (
+        <SceneErrorBoundary fallback={null}>
+          <CinematicColorGrading preset={circuitGradePreset} enabled={!paused} />
+        </SceneErrorBoundary>
+      )}
 
       <WorldLandmarks
         curve={curve}
@@ -2291,7 +2385,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
       <Canvas
         key={canvasRetryKey}
         className="touch-none"
-        shadows={profile.shadowsEnabled}
+        shadows={profile.shadowsEnabled ? 'soft' : false}
         dpr={profile.dpr}
         frameloop={shouldRender ? 'always' : 'demand'}
         onCreated={({ gl }) => {
@@ -2366,6 +2460,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
             loadSceneryProps={profile.loadSceneryProps}
             lightweightCar={!profile.loadHeroGlb}
             envResolution={profile.envResolution}
+            enableColorGrading={profile.tier !== 'low'}
             telemetryIntervalSec={profile.telemetryIntervalSec}
             isDesktop={isDesktop}
             baseFov={baseFov}

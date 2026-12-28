@@ -2,6 +2,7 @@ import React, { Component, Suspense, useEffect, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { getDeviceProfile } from '../../utils/deviceTier';
+import { createCarbonFiberPbrMaps } from './pbrTextures';
 
 export const WHEEL_RADIUS = 0.33;
 
@@ -45,6 +46,15 @@ const FallbackF1Body: React.FC<{
   wheelSpinRefs: React.MutableRefObject<(THREE.Group | null)[]>;
   wheelHolderRefs: React.MutableRefObject<(THREE.Group | null)[]>;
 }> = ({ isBraking, isNight, flKnuckleRef, frKnuckleRef, wheelSpinRefs, wheelHolderRefs }) => {
+  const carbonPbr = useMemo(() => createCarbonFiberPbrMaps(128, 3, 2, 4), []);
+  useEffect(() => {
+    return () => {
+      carbonPbr.map.dispose();
+      carbonPbr.normalMap.dispose();
+      carbonPbr.roughnessMap.dispose();
+    };
+  }, [carbonPbr]);
+
   const bindHolder = (idx: number, baseX: number, slideOutX: number) => (el: THREE.Group | null) => {
     wheelHolderRefs.current[idx] = el;
     if (el) {
@@ -56,15 +66,38 @@ const FallbackF1Body: React.FC<{
     <group position={[0, 0.13, 0]}>
       <mesh position={[0, 0.24, -0.4]} castShadow receiveShadow>
         <boxGeometry args={[0.58, 0.28, 3.6]} />
-        <meshPhysicalMaterial color="#dc2626" roughness={0.18} metalness={0.2} clearcoat={0.95} />
+        <meshPhysicalMaterial
+          color="#dc2626"
+          roughness={0.16}
+          metalness={0.25}
+          clearcoat={1}
+          clearcoatRoughness={0.08}
+          envMapIntensity={1.65}
+        />
       </mesh>
       <mesh position={[0, 0.1, -2.3]} castShadow>
         <boxGeometry args={[1.65, 0.06, 0.45]} />
-        <meshStandardMaterial color="#18181b" roughness={0.3} metalness={0.5} />
+        <meshPhysicalMaterial
+          map={carbonPbr.map}
+          normalMap={carbonPbr.normalMap}
+          roughnessMap={carbonPbr.roughnessMap}
+          roughness={0.34}
+          metalness={0.45}
+          clearcoat={0.75}
+          clearcoatRoughness={0.16}
+        />
       </mesh>
       <mesh position={[0, 0.65, 1.5]} castShadow>
         <boxGeometry args={[1.05, 0.06, 0.35]} />
-        <meshStandardMaterial color="#18181b" roughness={0.3} metalness={0.5} />
+        <meshPhysicalMaterial
+          map={carbonPbr.map}
+          normalMap={carbonPbr.normalMap}
+          roughnessMap={carbonPbr.roughnessMap}
+          roughness={0.34}
+          metalness={0.45}
+          clearcoat={0.75}
+          clearcoatRoughness={0.16}
+        />
       </mesh>
       {/* Front-Left Steerable Wheel */}
       <group ref={flKnuckleRef} position={[-0.78, 0.2, -1.55]}>
