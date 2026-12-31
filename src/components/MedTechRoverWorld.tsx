@@ -219,6 +219,7 @@ interface JourneySceneProps {
   lightweightCar: boolean;
   envResolution: number;
   enableColorGrading: boolean;
+  deferredFxReady: boolean;
   telemetryIntervalSec: number;
   isDesktop: boolean;
   baseFov: number;
@@ -253,6 +254,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
   lightweightCar,
   envResolution,
   enableColorGrading,
+  deferredFxReady,
   telemetryIntervalSec,
   isDesktop,
   baseFov,
@@ -1350,51 +1352,53 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
         </>
       )}
 
-      {/* Dynamic Equirectangular HDRI Sky Dome + Solar HDR Lightformers */}
-      <SceneErrorBoundary fallback={null}>
-        <Environment
-          key={atmosphere.phase}
-          resolution={envResolution}
-          frames={1}
-          environmentIntensity={atmosphere.lightsOn ? 1.15 : 1.08}
-        >
-          <mesh scale={40}>
-            <sphereGeometry args={[1, 32, 16]} />
-            <meshBasicMaterial map={hdriDomeTex} side={THREE.BackSide} />
-          </mesh>
-          <Lightformer
-            form="circle"
-            intensity={atmosphere.lightsOn ? 3.5 : 11.5}
-            color={atmosphere.sunColor}
-            position={sunHdriPos}
-            scale={[10, 10, 1]}
-          />
-          <Lightformer
-            form="rect"
-            intensity={atmosphere.lightsOn ? 2.4 : 2.1}
-            color={atmosphere.skyColor}
-            position={[0, 18, 0]}
-            rotation={[Math.PI / 2, 0, 0]}
-            scale={[42, 42, 1]}
-          />
-          <Lightformer
-            form="rect"
-            intensity={1.55}
-            color={atmosphere.lightsOn ? '#fde68a' : '#fef3c7'}
-            position={[-20, 6, 14]}
-            rotation={[0, Math.PI / 3, 0]}
-            scale={[24, 10, 1]}
-          />
-          <Lightformer
-            form="rect"
-            intensity={1.45}
-            color={atmosphere.lightsOn ? '#7dd3fc' : '#bae6fd'}
-            position={[20, 7, -14]}
-            rotation={[0, -Math.PI / 3, 0]}
-            scale={[24, 10, 1]}
-          />
-        </Environment>
-      </SceneErrorBoundary>
+      {/* Dynamic Equirectangular HDRI Sky Dome + Solar HDR Lightformers (mounted right after Frame 1 paints!) */}
+      {deferredFxReady && (
+        <SceneErrorBoundary fallback={null}>
+          <Environment
+            key={atmosphere.phase}
+            resolution={envResolution}
+            frames={1}
+            environmentIntensity={atmosphere.lightsOn ? 1.15 : 1.08}
+          >
+            <mesh scale={40}>
+              <sphereGeometry args={[1, 32, 16]} />
+              <meshBasicMaterial map={hdriDomeTex} side={THREE.BackSide} />
+            </mesh>
+            <Lightformer
+              form="circle"
+              intensity={atmosphere.lightsOn ? 3.5 : 11.5}
+              color={atmosphere.sunColor}
+              position={sunHdriPos}
+              scale={[10, 10, 1]}
+            />
+            <Lightformer
+              form="rect"
+              intensity={atmosphere.lightsOn ? 2.4 : 2.1}
+              color={atmosphere.skyColor}
+              position={[0, 18, 0]}
+              rotation={[Math.PI / 2, 0, 0]}
+              scale={[42, 42, 1]}
+            />
+            <Lightformer
+              form="rect"
+              intensity={1.55}
+              color={atmosphere.lightsOn ? '#fde68a' : '#fef3c7'}
+              position={[-20, 6, 14]}
+              rotation={[0, Math.PI / 3, 0]}
+              scale={[24, 10, 1]}
+            />
+            <Lightformer
+              form="rect"
+              intensity={1.45}
+              color={atmosphere.lightsOn ? '#7dd3fc' : '#bae6fd'}
+              position={[20, 7, -14]}
+              rotation={[0, -Math.PI / 3, 0]}
+              scale={[24, 10, 1]}
+            />
+          </Environment>
+        </SceneErrorBoundary>
+      )}
 
       <ambientLight intensity={atmosphere.ambientIntensity} color={atmosphere.ambientColor} />
       <hemisphereLight
@@ -1421,7 +1425,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
         shadow-normalBias={0.035}
       />
 
-      {enableColorGrading && (
+      {enableColorGrading && deferredFxReady && (
         <SceneErrorBoundary fallback={null}>
           <CinematicColorGrading preset={circuitGradePreset} enabled={!paused} />
         </SceneErrorBoundary>
@@ -1433,6 +1437,7 @@ const JourneyScene: React.FC<JourneySceneProps> = React.memo(({
         wetRoad={atmosphere.wetRoad}
         activeStationId={activeStationId}
         loadSceneryProps={loadSceneryProps}
+        deferredFxReady={deferredFxReady}
       />
 
       {atmosphere.rainIntensity > 0 && (
@@ -1543,7 +1548,7 @@ const SceneBootBridge: React.FC<{
   useFrame(() => {
     if (framesRef.current < 4) {
       framesRef.current += 1;
-      if (framesRef.current === 2) {
+      if (framesRef.current === 1 || framesRef.current === 2) {
         onSnapshot({
           progress,
           loaded,
@@ -1635,6 +1640,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   const glCleanupRef = useRef<(() => void) | null>(null);
   const [webglLost, setWebglLost] = useState(false);
   const [canvasRetryKey, setCanvasRetryKey] = useState(0);
+  const [deferredFxReady, setDeferredFxReady] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -1655,6 +1661,7 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
   useEffect(() => {
     const mountedAt = performance.now();
     let tourTimer: number | null = null;
+    let fxTimer: number | null = null;
     const tick = window.setInterval(() => {
       if (bootCompletedRef.current) return;
       const elapsed = performance.now() - mountedAt;
@@ -1669,19 +1676,16 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         return;
       }
 
-      const assetsDone =
-        (snap.seenActive && !snap.active && snap.loaded >= snap.total) ||
-        (!snap.active && snap.loaded > 0 && snap.progress >= 99) ||
-        (!snap.active && snap.total === 0 && elapsed >= 650) ||
-        elapsed >= 2600;
-      const gpuDone = glReadyRef.current && snap.framesRendered >= 2;
+      // Reveal immediately once Frame 1 paints on GPU (secondary GLBs & PMREM mount smoothly after reveal)
+      const gpuDone = glReadyRef.current && snap.framesRendered >= 1;
       const domDone =
-        typeof document === 'undefined' || document.readyState === 'complete';
+        typeof document === 'undefined' || document.readyState !== 'loading';
 
-      if ((assetsDone && gpuDone && domDone) || elapsed >= 7500) {
+      if ((gpuDone && domDone) || elapsed >= 2800) {
         bootCompletedRef.current = true;
         window.clearInterval(tick);
         onSceneReady?.();
+        fxTimer = window.setTimeout(() => setDeferredFxReady(true), 240);
         try {
           if (window.localStorage.getItem('ak_f1_tour_seen') !== '1') {
             tourTimer = window.setTimeout(() => setShowTour(true), 850);
@@ -1690,10 +1694,11 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
           // Ignore storage restrictions in private browsing
         }
       }
-    }, 80);
+    }, 60);
 
     return () => {
       window.clearInterval(tick);
+      if (fxTimer !== null) window.clearTimeout(fxTimer);
       if (tourTimer !== null) window.clearTimeout(tourTimer);
     };
   }, [onSceneReady]);
@@ -1806,10 +1811,11 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
         if (active) setIndiaWeather(w);
       });
     };
-    loadWeather();
+    const startTimer = window.setTimeout(loadWeather, 750);
     const id = window.setInterval(loadWeather, 600000);
     return () => {
       active = false;
+      window.clearTimeout(startTimer);
       window.clearInterval(id);
     };
   }, []);
@@ -2458,9 +2464,10 @@ const MedTechRoverWorld: React.FC<MedTechRoverWorldProps> = ({
             shadowResolution={profile.shadowResolution}
             shadowsEnabled={profile.shadowsEnabled}
             loadSceneryProps={profile.loadSceneryProps}
-            lightweightCar={!profile.loadHeroGlb}
+            lightweightCar={!profile.loadHeroGlb || !deferredFxReady}
             envResolution={profile.envResolution}
             enableColorGrading={profile.tier !== 'low'}
+            deferredFxReady={deferredFxReady}
             telemetryIntervalSec={profile.telemetryIntervalSec}
             isDesktop={isDesktop}
             baseFov={baseFov}

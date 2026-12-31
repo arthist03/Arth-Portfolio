@@ -124,7 +124,7 @@ export function createHighwayAsphaltTexture(
     cCtx.fillRect(0, 0, size, size);
 
     const scaleFactor = size / 512;
-    const grainCount = Math.round(6500 * scaleFactor);
+    const grainCount = Math.round(2400 * scaleFactor);
     for (let i = 0; i < grainCount; i++) {
       const px = (i * 107) % size;
       const py = (i * 193) % size;
@@ -343,7 +343,7 @@ export function createTerrainMaps(
     };
 
     const terrainScale = size / 512;
-    const patchCount = Math.round(420 * terrainScale);
+    const patchCount = Math.round(140 * terrainScale);
     for (let i = 0; i < patchCount; i++) {
       const cx = rand() * size;
       const cy = rand() * size;
@@ -369,7 +369,7 @@ export function createTerrainMaps(
       }
     }
 
-    const fiberCount = Math.round(9000 * (size / 512));
+    const fiberCount = Math.round(2400 * (size / 512));
     for (let i = 0; i < fiberCount; i++) {
       const px = rand() * size;
       const py = rand() * size;
@@ -436,27 +436,33 @@ export function createTerrainMaps(
  * for motorsport aero surfaces, monitor bezels, and gantry housings.
  */
 export function createCarbonFiberPbrMaps(
-  size: 128 | 256 = 256,
+  size: 128 | 256 = 128,
   repeatX = 6,
   repeatY = 6,
   anisotropy = 4
 ): SurfacePbrMaps {
+  const texSize = Math.min(128, size);
   const colorCanvas = document.createElement('canvas');
-  colorCanvas.width = size;
-  colorCanvas.height = size;
+  colorCanvas.width = texSize;
+  colorCanvas.height = texSize;
   const cCtx = colorCanvas.getContext('2d');
 
   const roughCanvas = document.createElement('canvas');
-  roughCanvas.width = size;
-  roughCanvas.height = size;
+  roughCanvas.width = texSize;
+  roughCanvas.height = texSize;
   const rCtx = roughCanvas.getContext('2d');
 
-  const heightBuf = new Float32Array(size * size);
+  const heightBuf = new Float32Array(texSize * texSize);
   const cell = 8;
 
   if (cCtx && rCtx) {
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
+    const cImg = cCtx.createImageData(texSize, texSize);
+    const rImg = rCtx.createImageData(texSize, texSize);
+    const cData = cImg.data;
+    const rData = rImg.data;
+
+    for (let y = 0; y < texSize; y++) {
+      for (let x = 0; x < texSize; x++) {
         const cx = Math.floor(x / cell);
         const cy = Math.floor(y / cell);
         const twill = (cx + cy) % 4 < 2;
@@ -467,16 +473,24 @@ export function createCarbonFiberPbrMaps(
           : Math.sin(localX * Math.PI);
 
         const baseShade = twill ? 22 + fiberProfile * 20 : 14 + fiberProfile * 14;
-        cCtx.fillStyle = `rgb(${Math.round(baseShade)}, ${Math.round(baseShade + 2)}, ${Math.round(baseShade + 5)})`;
-        cCtx.fillRect(x, y, 1, 1);
+        const rVal = Math.round(twill ? 58 + fiberProfile * 26 : 92 - fiberProfile * 20);
+        const pIdx = (y * texSize + x) * 4;
 
-        const rVal = twill ? 58 + fiberProfile * 26 : 92 - fiberProfile * 20;
-        rCtx.fillStyle = `rgb(${Math.round(rVal)}, ${Math.round(rVal)}, ${Math.round(rVal)})`;
-        rCtx.fillRect(x, y, 1, 1);
+        cData[pIdx] = Math.round(baseShade);
+        cData[pIdx + 1] = Math.round(baseShade + 2);
+        cData[pIdx + 2] = Math.round(baseShade + 5);
+        cData[pIdx + 3] = 255;
 
-        heightBuf[y * size + x] = 90 + fiberProfile * 120;
+        rData[pIdx] = rVal;
+        rData[pIdx + 1] = rVal;
+        rData[pIdx + 2] = rVal;
+        rData[pIdx + 3] = 255;
+
+        heightBuf[y * texSize + x] = 90 + fiberProfile * 120;
       }
     }
+    cCtx.putImageData(cImg, 0, 0);
+    rCtx.putImageData(rImg, 0, 0);
   }
 
   const map = new THREE.CanvasTexture(colorCanvas);
@@ -494,7 +508,7 @@ export function createCarbonFiberPbrMaps(
 
   const normalMap = buildNormalMapFromHeight(
     heightBuf,
-    size,
+    texSize,
     2.4,
     THREE.RepeatWrapping,
     THREE.RepeatWrapping,
@@ -511,16 +525,17 @@ export function createCarbonFiberPbrMaps(
  * for guardrails, titanium arch, robotic columns, gantry pillars, and optical CAD housing.
  */
 export function createBrushedMetalPbrMaps(
-  size: 128 | 256 = 256,
+  size: 128 | 256 = 128,
   repeatX = 4,
   repeatY = 1,
   anisotropy = 4
 ): { normalMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } {
+  const texSize = Math.min(128, size);
   const roughCanvas = document.createElement('canvas');
-  roughCanvas.width = size;
-  roughCanvas.height = size;
+  roughCanvas.width = texSize;
+  roughCanvas.height = texSize;
   const rCtx = roughCanvas.getContext('2d');
-  const heightBuf = new Float32Array(size * size);
+  const heightBuf = new Float32Array(texSize * texSize);
 
   let seed = 4201;
   const rand = () => {
@@ -529,20 +544,22 @@ export function createBrushedMetalPbrMaps(
   };
 
   if (rCtx) {
-    rCtx.fillStyle = 'rgb(76, 76, 76)';
-    rCtx.fillRect(0, 0, size, size);
-
-    for (let y = 0; y < size; y++) {
+    const rImg = rCtx.createImageData(texSize, texSize);
+    const rData = rImg.data;
+    for (let y = 0; y < texSize; y++) {
       const band = Math.sin(y * 0.45) * 14 + (rand() - 0.5) * 28;
       const rVal = Math.max(36, Math.min(132, Math.round(74 + band)));
-      rCtx.fillStyle = `rgb(${rVal}, ${rVal}, ${rVal})`;
-      rCtx.fillRect(0, y, size, 1);
-
-      for (let x = 0; x < size; x++) {
+      for (let x = 0; x < texSize; x++) {
         const fine = Math.sin(x * 0.14 + y * 2.1) * 12;
-        heightBuf[y * size + x] = Math.max(0, Math.min(255, 128 + band * 1.4 + fine));
+        const pIdx = (y * texSize + x) * 4;
+        rData[pIdx] = rVal;
+        rData[pIdx + 1] = rVal;
+        rData[pIdx + 2] = rVal;
+        rData[pIdx + 3] = 255;
+        heightBuf[y * texSize + x] = Math.max(0, Math.min(255, 128 + band * 1.4 + fine));
       }
     }
+    rCtx.putImageData(rImg, 0, 0);
   }
 
   const roughnessMap = new THREE.CanvasTexture(roughCanvas);
@@ -553,7 +570,7 @@ export function createBrushedMetalPbrMaps(
 
   const normalMap = buildNormalMapFromHeight(
     heightBuf,
-    size,
+    texSize,
     1.5,
     THREE.RepeatWrapping,
     THREE.RepeatWrapping,

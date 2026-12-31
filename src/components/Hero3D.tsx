@@ -68,7 +68,13 @@ const Hero3D: React.FC = () => {
 
   const [mode, setMode] = useState<CadViewMode>('solid');
   const [cadFailed, setCadFailed] = useState<boolean>(false);
+  const [deferredFxReady, setDeferredFxReady] = useState<boolean>(false);
   const canRender3D = profile.webglSupported && !cadFailed;
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setDeferredFxReady(true), 160);
+    return () => window.clearTimeout(id);
+  }, []);
   const studioHdriTex = useMemo(
     () => createStudioHdriDomeTexture(theme === 'dark'),
     [theme]
@@ -305,7 +311,7 @@ const Hero3D: React.FC = () => {
                 </Float>
 
                 {/* Studio Soft Ground Contact Shadow + Planar Reflection Stage */}
-                {profile.tier !== 'low' && (
+                {deferredFxReady && profile.tier !== 'low' && (
                   <>
                     <ContactShadows
                       position={[0, -0.82, 0]}
@@ -337,7 +343,7 @@ const Hero3D: React.FC = () => {
                   </>
                 )}
 
-                {profile.tier !== 'low' && (
+                {deferredFxReady && profile.tier !== 'low' && (
                   <CinematicColorGrading preset={heroGradePreset} enabled />
                 )}
 

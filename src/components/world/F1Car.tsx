@@ -464,8 +464,15 @@ const FerrariF1GLBMesh: React.FC<{
 };
 
 const preloadProfile = getDeviceProfile();
-if (preloadProfile.webglSupported && preloadProfile.loadHeroGlb && preloadProfile.preloadModels) {
-  useGLTF.preload('/models/ferrari-f1.glb', '/draco/');
+if (
+  typeof window !== 'undefined' &&
+  preloadProfile.webglSupported &&
+  preloadProfile.loadHeroGlb &&
+  preloadProfile.preloadModels
+) {
+  window.setTimeout(() => {
+    useGLTF.preload('/models/ferrari-f1.glb', '/draco/');
+  }, 140);
 }
 
 /**

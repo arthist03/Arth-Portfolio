@@ -173,7 +173,7 @@ export const ClassicPortfolioView: React.FC<ClassicPortfolioViewProps> = ({
           className="mb-8 sm:mb-10 max-w-[680px]"
         >
           <h1
-            className="text-4xl sm:text-5xl md:text-6xl font-semibold tracking-tight leading-[1.16] sm:leading-[1.14] pb-1.5 bg-gradient-to-r from-[#000000] via-[#333333] to-[#666666] dark:from-[#FFFFFF] dark:via-[#D4D4D4] dark:to-[#9B9B9B] bg-clip-text text-transparent"
+            className="text-3xl min-[360px]:text-4xl sm:text-5xl md:text-6xl font-semibold tracking-tight leading-[1.16] sm:leading-[1.14] pb-1.5 bg-gradient-to-r from-[#000000] via-[#333333] to-[#666666] dark:from-[#FFFFFF] dark:via-[#D4D4D4] dark:to-[#9B9B9B] bg-clip-text text-transparent"
             style={{ textWrap: 'balance' }}
           >
             Machine Learning &amp; Biomedical Engineering

@@ -39,9 +39,21 @@
     content="Surgical robotics vision, clinical biosignal ML (95.85% AUC-ROC), and Edge-AI medical devices." />
   <meta name="twitter:image" content="https://arthkadiya.me/Icon/pp.jpg" />
 
-  <!-- Font preconnect for low-latency first paint -->
+  <!-- Font preconnect & non-blocking async font load for instant First Paint -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600;700&display=swap"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600;700&display=swap"
+    />
+  </noscript>
 
   <!-- Structured Data for Search Engines & AI Answer Engines (SEO + AEO) -->
   <script type="application/ld+json">

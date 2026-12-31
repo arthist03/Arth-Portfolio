@@ -32,6 +32,7 @@ interface WorldLandmarksProps {
   wetRoad?: boolean;
   activeStationId: StationId | null;
   loadSceneryProps?: boolean;
+  deferredFxReady?: boolean;
 }
 
 function createStartFinishGridTexture(): THREE.CanvasTexture {
@@ -166,16 +167,22 @@ const NormalizedGLBProp: React.FC<{
   );
 };
 
-// Preload core exhibit props on fast networks/capable hardware; 2G/3G/low-RAM stream lazily on demand
+// Defer secondary exhibit props until after first frame so initial boot reveals instantaneously
 const landmarksPreloadProfile = getDeviceProfile();
-if (landmarksPreloadProfile.webglSupported && landmarksPreloadProfile.preloadModels) {
-  [
-    '/models/research_pc.glb',
-    '/models/book_open.glb',
-    '/models/projects_pc.glb',
-    '/models/radar.glb',
-    '/models/antenna.glb',
-  ].forEach((p) => useGLTF.preload(p, '/draco/'));
+if (
+  typeof window !== 'undefined' &&
+  landmarksPreloadProfile.webglSupported &&
+  landmarksPreloadProfile.preloadModels
+) {
+  window.setTimeout(() => {
+    [
+      '/models/research_pc.glb',
+      '/models/book_open.glb',
+      '/models/projects_pc.glb',
+      '/models/radar.glb',
+      '/models/antenna.glb',
+    ].forEach((p) => useGLTF.preload(p, '/draco/'));
+  }, 480);
 }
 
 /**
@@ -187,43 +194,22 @@ const TracksideFloodLamp: React.FC<{
   z: number;
   rotY: number;
   isNight: boolean;
-  hasLight: boolean;
-}> = ({ x, y, z, rotY, isNight, hasLight }) => {
-  const beamTarget = useMemo(() => new THREE.Object3D(), []);
-  return (
-    <group position={[x, y, z]} rotation={[0, rotY, 0]}>
-      <NormalizedGLBProp url="/models/street_lamp.glb" targetMaxDim={4.8} />
-      {isNight && (
-        <>
-          <mesh position={[0, 4.44, 0.56]} rotation={[Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[0.38, 0.62]} />
-            <meshStandardMaterial
-              color="#fffbeb"
-              emissive="#fffbeb"
-              emissiveIntensity={2.8}
-              roughness={0.2}
-            />
-          </mesh>
-          {hasLight && (
-            <>
-              <primitive object={beamTarget} position={[0, 0.0, 5.2]} />
-              <spotLight
-                position={[0, 4.35, 0.65]}
-                target={beamTarget}
-                color="#fff7ed"
-                intensity={96}
-                distance={68}
-                angle={0.85}
-                penumbra={0.78}
-                decay={1.25}
-              />
-            </>
-          )}
-        </>
-      )}
-    </group>
-  );
-};
+}> = ({ x, y, z, rotY, isNight }) => (
+  <group position={[x, y, z]} rotation={[0, rotY, 0]}>
+    <NormalizedGLBProp url="/models/street_lamp.glb" targetMaxDim={4.8} />
+    {isNight && (
+      <mesh position={[0, 4.44, 0.56]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[0.38, 0.62]} />
+        <meshStandardMaterial
+          color="#fffbeb"
+          emissive="#fffbeb"
+          emissiveIntensity={3.2}
+          roughness={0.2}
+        />
+      </mesh>
+    )}
+  </group>
+);
 
 /**
  * Heavy stone/steel foundation pedestal sunken deeply (-0.85m) into sloped hills so nothing ever floats.
@@ -254,15 +240,6 @@ const StationPlinth: React.FC<{
         metalness={0.5}
       />
     </mesh>
-    {isNight && (
-      <pointLight
-        position={[0, height + 4.2, 1.5]}
-        color="#f8fafc"
-        intensity={14}
-        distance={18}
-        decay={2}
-      />
-    )}
     <group position={[0, height, 0]}>{children}</group>
   </group>
 );
@@ -438,13 +415,12 @@ const EducationOverRoadArch: React.FC<{ isNight: boolean }> = ({ isNight }) => {
         <meshPhysicalMaterial
           color="#eab308"
           emissive="#eab308"
-          emissiveIntensity={isNight ? 0.45 : 0.0}
+          emissiveIntensity={isNight ? 0.55 : 0.0}
           metalness={0.88}
           roughness={0.18}
           clearcoat={0.7}
         />
       </mesh>
-      {isNight && <pointLight position={[0, 5.5, 0]} color="#fef08a" intensity={14} distance={22} decay={2} />}
     </group>
   );
 };
@@ -584,16 +560,6 @@ const StationTVBillboard: React.FC<{
         <planeGeometry args={[4.62, 2.86]} />
         <meshBasicMaterial map={previewTex} />
       </mesh>
-
-      {isNight && (
-        <pointLight
-          position={[0, boardCenterY + 0.05, 1.8]}
-          color={spec.accentHex}
-          intensity={isActiveStop ? 12 : 5}
-          distance={14}
-          decay={2}
-        />
-      )}
     </group>
   );
 };
@@ -604,6 +570,7 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
   wetRoad = false,
   activeStationId,
   loadSceneryProps = true,
+  deferredFxReady = true,
 }) => {
   const profile = useMemo(() => getDeviceProfile(), []);
   const roadBundle = useMemo(
@@ -921,7 +888,7 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
       </mesh>
 
       {/* Real-time Planar Reflection along flat Start/Finish straightaway (y = 0) */}
-      {profile.tier !== 'low' && (
+      {deferredFxReady && profile.tier !== 'low' && (
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
           position={[0, 0.052, -16]}
@@ -984,7 +951,7 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
         />
       </instancedMesh>
 
-      {loadSceneryProps && (
+      {deferredFxReady && loadSceneryProps && (
         <ModelErrorBoundary fallback={null}>
           <Suspense fallback={null}>
             {circuitScenery.trees.map((t, i) => (
@@ -1000,7 +967,6 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
                 z={lamp.z}
                 rotY={lamp.rotY}
                 isNight={isNight}
-                hasLight={lamp.hasLight}
               />
             ))}
           </Suspense>
@@ -1105,7 +1071,7 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
               />
             </mesh>
           ))}
-          {isNight && (
+          {isNight && gi === 0 && (
             <pointLight position={[0, 4.4, 0]} color="#e0f2fe" intensity={22} distance={28} decay={1.7} />
           )}
         </group>
@@ -1160,15 +1126,17 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
 
               {st.spec.id === 'research' && (
                 <StationPlinth accentHex="#10b981" isNight={isNight}>
-                  <ModelErrorBoundary fallback={null}>
-                    <Suspense fallback={null}>
-                      <NormalizedGLBProp
-                        url="/models/research_pc.glb"
-                        targetMaxDim={3.2}
-                        spinSpeed={0.35}
-                      />
-                    </Suspense>
-                  </ModelErrorBoundary>
+                  {deferredFxReady && (
+                    <ModelErrorBoundary fallback={null}>
+                      <Suspense fallback={null}>
+                        <NormalizedGLBProp
+                          url="/models/research_pc.glb"
+                          targetMaxDim={3.2}
+                          spinSpeed={0.35}
+                        />
+                      </Suspense>
+                    </ModelErrorBoundary>
+                  )}
                 </StationPlinth>
               )}
 
@@ -1177,15 +1145,17 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
                   <EducationOverRoadArch isNight={isNight} />
                   <group position={[7.4, st.sideTerrainY - st.bannerPos.y, 0]}>
                     <StationPlinth radius={2.0} accentHex="#eab308" isNight={isNight}>
-                      <ModelErrorBoundary fallback={null}>
-                        <Suspense fallback={null}>
-                          <NormalizedGLBProp
-                            url="/models/book_open.glb"
-                            targetMaxDim={2.1}
-                            spinSpeed={0.5}
-                          />
-                        </Suspense>
-                      </ModelErrorBoundary>
+                      {deferredFxReady && (
+                        <ModelErrorBoundary fallback={null}>
+                          <Suspense fallback={null}>
+                            <NormalizedGLBProp
+                              url="/models/book_open.glb"
+                              targetMaxDim={2.1}
+                              spinSpeed={0.5}
+                            />
+                          </Suspense>
+                        </ModelErrorBoundary>
+                      )}
                     </StationPlinth>
                   </group>
                 </group>
@@ -1195,37 +1165,41 @@ export const WorldLandmarks: React.FC<WorldLandmarksProps> = React.memo(({
 
               {st.spec.id === 'projects' && (
                 <StationPlinth accentHex="#6366f1" isNight={isNight}>
-                  <ModelErrorBoundary fallback={null}>
-                    <Suspense fallback={null}>
-                      <NormalizedGLBProp
-                        url="/models/projects_pc.glb"
-                        targetMaxDim={3.2}
-                        spinSpeed={0.35}
-                      />
-                    </Suspense>
-                  </ModelErrorBoundary>
+                  {deferredFxReady && (
+                    <ModelErrorBoundary fallback={null}>
+                      <Suspense fallback={null}>
+                        <NormalizedGLBProp
+                          url="/models/projects_pc.glb"
+                          targetMaxDim={3.2}
+                          spinSpeed={0.35}
+                        />
+                      </Suspense>
+                    </ModelErrorBoundary>
+                  )}
                 </StationPlinth>
               )}
 
               {st.spec.id === 'contact' && (
                 <StationPlinth radius={2.6} accentHex="#3b82f6" isNight={isNight}>
-                  <ModelErrorBoundary fallback={null}>
-                    <Suspense fallback={null}>
-                      <group position={[-0.75, 0, 0]}>
-                        <NormalizedGLBProp
-                          url="/models/antenna.glb"
-                          targetMaxDim={4.2}
-                        />
-                      </group>
-                      <group position={[0.9, 0, 0]}>
-                        <NormalizedGLBProp
-                          url="/models/radar.glb"
-                          targetMaxDim={2.6}
-                          spinSpeed={0.65}
-                        />
-                      </group>
-                    </Suspense>
-                  </ModelErrorBoundary>
+                  {deferredFxReady && (
+                    <ModelErrorBoundary fallback={null}>
+                      <Suspense fallback={null}>
+                        <group position={[-0.75, 0, 0]}>
+                          <NormalizedGLBProp
+                            url="/models/antenna.glb"
+                            targetMaxDim={4.2}
+                          />
+                        </group>
+                        <group position={[0.9, 0, 0]}>
+                          <NormalizedGLBProp
+                            url="/models/radar.glb"
+                            targetMaxDim={2.6}
+                            spinSpeed={0.65}
+                          />
+                        </group>
+                      </Suspense>
+                    </ModelErrorBoundary>
+                  )}
                 </StationPlinth>
               )}
             </group>

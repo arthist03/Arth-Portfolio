@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -235,20 +233,20 @@ body.dark {
 
 .ak-anim-enter {
   will-change: transform, opacity;
-  animation: ak-enter-slam 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ak-enter-slam 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .ak-anim-hold {
   will-change: transform;
-  animation: ak-hold-flip 1.35s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation: ak-hold-flip 0.95s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .ak-anim-exit {
   will-change: transform, opacity;
-  animation: ak-exit-right 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ak-exit-right 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .ak-curtain-exit {
   will-change: opacity;
-  animation: ak-curtain-fade 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.24s forwards;
+  animation: ak-curtain-fade 0.28s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
 }

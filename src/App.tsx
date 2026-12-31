@@ -54,12 +54,18 @@ function App() {
     !profile.webglSupported ||
     initialNav.forcedView === '2d' ||
     (initialNav.forcedView !== '3d' &&
-      (profile.deviceClass === 'mobile' || Boolean(initialNav.section)));
+      (profile.deviceClass === 'mobile' ||
+        profile.networkTier === 'slow' ||
+        profile.tier === 'low' ||
+        Boolean(initialNav.section)));
 
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(
     initialNav.project
   );
-  const [mountWorld, setMountWorld] = useState(false);
+  // Start loading the 3D bundle immediately in parallel instead of waiting behind an artificial timer
+  const [mountWorld, setMountWorld] = useState(
+    () => !startInQuickView && profile.webglSupported
+  );
   const [loaderPhase, setLoaderPhase] = useState<AKLoaderPhase | 'done'>(() =>
     startInQuickView ? 'done' : 'enter_slam'
   );
@@ -91,16 +97,13 @@ function App() {
     if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
     exitTimerRef.current = window.setTimeout(() => {
       setLoaderPhase('done');
-    }, 720);
+    }, 420);
   }, []);
 
   useEffect(() => {
     if (startInQuickView) return;
 
-    const tMount = window.setTimeout(() => {
-      if (profile.webglSupported) {
-        setMountWorld(true);
-      }
+    const tHold = window.setTimeout(() => {
       setLoaderPhase((cur) => {
         if (cur !== 'enter_slam') return cur;
         if (sceneReadyRef.current) {
@@ -109,33 +112,33 @@ function App() {
         }
         return 'holding';
       });
-    }, 260);
+    }, 360);
 
     const tSkipReveal = window.setTimeout(() => {
       if (!sceneReadyRef.current) {
         setShowLoaderSkip(true);
       }
-    }, 1400);
+    }, 900);
 
     const tFailSafe = window.setTimeout(() => {
       sceneReadyRef.current = true;
       triggerExitSequence();
-    }, 9000);
+    }, 4500);
 
     return () => {
-      window.clearTimeout(tMount);
+      window.clearTimeout(tHold);
       window.clearTimeout(tSkipReveal);
       window.clearTimeout(tFailSafe);
       if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
       if (pendingExitTimerRef.current) window.clearTimeout(pendingExitTimerRef.current);
     };
-  }, [triggerExitSequence, profile.webglSupported, startInQuickView]);
+  }, [triggerExitSequence, startInQuickView]);
 
   const handleSceneReady = useCallback(() => {
     sceneReadyRef.current = true;
     const elapsed = performance.now() - loaderStartRef.current;
-    const minSlamMs = 680;
-    const delay = elapsed >= minSlamMs ? 40 : minSlamMs - elapsed;
+    const minSlamMs = 360;
+    const delay = elapsed >= minSlamMs ? 16 : minSlamMs - elapsed;
     if (pendingExitTimerRef.current) window.clearTimeout(pendingExitTimerRef.current);
     pendingExitTimerRef.current = window.setTimeout(() => triggerExitSequence(), delay);
   }, [triggerExitSequence]);
@@ -148,7 +151,7 @@ function App() {
     setLoaderPhase('enter_slam');
     pendingExitTimerRef.current = window.setTimeout(() => {
       triggerExitSequence();
-    }, 900);
+    }, 520);
   }, [triggerExitSequence]);
 
   const handleOpenQuickView = useCallback((sectionId?: string) => {

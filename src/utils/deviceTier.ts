@@ -189,12 +189,12 @@ export function getDeviceProfile(): DeviceProfile {
           : 650;
 
   const isConstrainedGpu = tier === 'low' || networkTier === 'slow';
-  const roadSegments = isConstrainedGpu ? 380 : deviceClass === 'mobile' ? 540 : 780;
-  const terrainGridSegs = isConstrainedGpu ? 84 : deviceClass === 'mobile' ? 124 : 196;
-  const scenerySteps = isConstrainedGpu ? 44 : deviceClass === 'mobile' ? 68 : 104;
-  const textureSize: 256 | 512 = isConstrainedGpu || deviceClass === 'mobile' ? 256 : 512;
+  const roadSegments = isConstrainedGpu ? 320 : deviceClass === 'mobile' ? 480 : 620;
+  const terrainGridSegs = isConstrainedGpu ? 64 : deviceClass === 'mobile' ? 88 : 112;
+  const scenerySteps = isConstrainedGpu ? 32 : deviceClass === 'mobile' ? 48 : 76;
+  const textureSize: 256 | 512 = 256;
   const textureAnisotropy = isConstrainedGpu ? 1 : deviceClass === 'desktop' && tier === 'high' ? 8 : 4;
-  const envResolution = isConstrainedGpu || deviceClass === 'mobile' ? 32 : 64;
+  const envResolution = 32;
 
   cachedProfile = {
     deviceClass,

@@ -154,11 +154,12 @@ export function createF1BroadcastScreenTexture(opts: BroadcastScreenOptions): TH
   const W = 1024;
   const H = 640;
   const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = 512;
+  canvas.height = 320;
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
+    ctx.scale(0.5, 0.5);
     // Deep motorsport slate surface (flat high-contrast surface, subtle radial corner glow omitted per clean spec)
     ctx.fillStyle = '#070b14';
     ctx.fillRect(0, 0, W, H);
